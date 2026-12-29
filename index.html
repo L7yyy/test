@@ -1,0 +1,3100 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YOU的個人音軌檔案館 | MY LIFE ARCHIVE</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Sans TC & JetBrains Mono & Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+TC:wght@300;400;500;700;900&family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet">
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Three.js for 3D Doll Viewer -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', '"Noto Sans TC"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          animation: {
+            'spin-slow': 'spin 8s linear infinite',
+            'spin-slower': 'spin 14s linear infinite',
+            'float': 'float 4s ease-in-out infinite',
+            'pulse-glow': 'pulseGlow 3s ease-in-out infinite',
+          },
+          keyframes: {
+            float: {
+              '0%, 100%': { transform: 'translateY(0px)' },
+              '50%': { transform: 'translateY(-8px)' },
+            },
+            pulseGlow: {
+              '0%, 100%': { opacity: 0.45 },
+              '50%': { opacity: 0.85 },
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --bg-dark: #0b0d13;
+      --mx: 50%;
+      --my: 45%;
+      --cam-rx: 0deg;
+      --cam-ry: 0deg;
+      --cam-tx: 0px;
+      --cam-ty: 0px;
+      --grid-tx: 0px;
+      --grid-ty: 0px;
+      --theme-color: #38bdf8;
+      --theme-glow: rgba(56, 189, 248, 0.22);
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      color: #f1f5f9;
+      overflow-x: hidden;
+    }
+
+    /* Dynamic Reactive Grid Layer */
+    .reactive-grid {
+      position: fixed;
+      inset: -60px;
+      pointer-events: none;
+      z-index: 0;
+      background-image:
+        linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+      background-size: 48px 48px;
+      transform: translate3d(var(--grid-tx), var(--grid-ty), 0) scale(1.04);
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+      mask-image: radial-gradient(circle at var(--mx) var(--my), black 25%, transparent 78%);
+      -webkit-mask-image: radial-gradient(circle at var(--mx) var(--my), black 25%, transparent 78%);
+    }
+
+    /* Interactive Cursor Spotlight Beam */
+    .cursor-spotlight {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background: radial-gradient(
+        680px circle at var(--mx) var(--my),
+        var(--theme-glow),
+        transparent 65%
+      );
+      transition: background 0.45s ease;
+    }
+
+    /* Giant Background Kinetic Watermark Typography */
+    .bg-watermark-wrap {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 1;
+      overflow: hidden;
+    }
+
+    .bg-watermark-text {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-weight: 900;
+      font-size: clamp(4.5rem, 15vw, 14rem);
+      letter-spacing: -0.04em;
+      line-height: 1;
+      white-space: nowrap;
+      color: transparent;
+      -webkit-text-stroke: 1.5px rgba(255, 255, 255, 0.06);
+      transform: translate3d(calc(var(--grid-tx) * -1.8), calc(var(--grid-ty) * -1.4), 0) scale(0.96);
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease, -webkit-text-stroke-color 0.45s ease, text-shadow 0.45s ease;
+      opacity: 0.45;
+      user-select: none;
+    }
+
+    .bg-watermark-text.is-active {
+      opacity: 0.95;
+      transform: translate3d(calc(var(--grid-tx) * -2.2), calc(var(--grid-ty) * -1.6), 0) scale(1.04);
+      -webkit-text-stroke-color: var(--theme-color);
+      text-shadow: 0 0 80px var(--theme-glow);
+    }
+
+    /* 3D Perspective Stage with Camera Parallax */
+    .disc-stage {
+      perspective: 1400px;
+    }
+
+    .camera-rig {
+      transform-style: preserve-3d;
+      transform:
+        translate3d(var(--cam-tx), var(--cam-ty), 0)
+        rotateX(var(--cam-rx))
+        rotateY(var(--cam-ry));
+      transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+      will-change: transform;
+    }
+
+    /* Hide scrollbars cleanly while keeping smooth layout */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* 3D CD Disc Assembly */
+    .cd-card-wrapper {
+      transform-style: preserve-3d;
+      transition:
+        transform 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.4s ease,
+        filter 0.4s ease;
+    }
+
+    /* Carousel Stage for Single Centered Hero Disc + Swipe/Mouse Panning */
+    .disc-carousel-viewport {
+      position: relative;
+      width: 100%;
+      height: min(60vh, 540px);
+      min-height: 380px;
+      padding-top: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow-x: clip;
+      overflow-y: visible;
+      perspective: 1600px;
+      touch-action: pan-y;
+      cursor: grab;
+    }
+
+    .disc-carousel-viewport:active {
+      cursor: grabbing;
+    }
+
+    .disc-slide-item {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform-style: preserve-3d;
+      transition:
+        transform 0.62s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.5s ease,
+        filter 0.5s ease;
+      will-change: transform, opacity;
+    }
+
+    .disc-aura {
+      -webkit-mask-image: radial-gradient(circle, rgba(0, 0, 0, 1) 25%, rgba(0, 0, 0, 0.45) 58%, transparent 78%);
+      mask-image: radial-gradient(circle, rgba(0, 0, 0, 1) 25%, rgba(0, 0, 0, 0.45) 58%, transparent 78%);
+    }
+
+    .disc-slide-item.is-center .cd-spin-layer {
+      animation: spin 6s linear infinite;
+    }
+
+    .disc-slide-item:not(.is-center):hover {
+      filter: brightness(0.95) saturate(1) !important;
+    }
+
+    /* Physical CD Disc Surface */
+    .cd-disc {
+      position: relative;
+      border-radius: 9999px;
+      box-shadow:
+        0 20px 45px -10px rgba(0, 0, 0, 0.85),
+        inset 0 0 0 2px rgba(255, 255, 255, 0.25),
+        inset 0 0 24px rgba(255, 255, 255, 0.15);
+      transition: transform 0.6s ease;
+    }
+
+    /* Holographic Conic Sheen Overlay */
+    .cd-holo {
+      position: absolute;
+      inset: 0;
+      border-radius: 9999px;
+      background: conic-gradient(
+        from 25deg,
+        transparent 0deg,
+        rgba(255, 255, 255, 0.42) 32deg,
+        rgba(96, 165, 250, 0.35) 55deg,
+        rgba(244, 114, 182, 0.35) 75deg,
+        transparent 110deg,
+        transparent 180deg,
+        rgba(255, 255, 255, 0.38) 212deg,
+        rgba(52, 211, 153, 0.35) 235deg,
+        rgba(251, 191, 36, 0.3) 255deg,
+        transparent 290deg
+      );
+      mix-blend-mode: screen;
+      pointer-events: none;
+    }
+
+    /* Subtle CD Concentric Data Tracks */
+    .cd-grooves {
+      position: absolute;
+      inset: 12%;
+      border-radius: 9999px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow:
+        inset 0 0 0 12px rgba(255, 255, 255, 0.02),
+        inset 0 0 0 13px rgba(255, 255, 255, 0.08),
+        inset 0 0 0 26px rgba(255, 255, 255, 0.01),
+        inset 0 0 0 27px rgba(255, 255, 255, 0.06);
+      pointer-events: none;
+    }
+
+    /* Clear Polycarbonate Inner Ring & Center Spindle Hole */
+    .cd-inner-ring {
+      position: absolute;
+      width: 34%;
+      height: 34%;
+      top: 33%;
+      left: 33%;
+      border-radius: 9999px;
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(4px);
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      box-shadow: inset 0 2px 6px rgba(0,0,0,0.6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .cd-spindle-hole {
+      width: 44%;
+      height: 44%;
+      border-radius: 9999px;
+      background: #0b0d13;
+      border: 2px solid rgba(255, 255, 255, 0.45);
+      box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.95);
+    }
+
+    /* Hover Spin Animation on Disc Surface */
+    .cd-card-wrapper:hover .cd-spin-layer,
+    .cd-card-wrapper.is-focused .cd-spin-layer {
+      animation: spin 4.2s linear infinite;
+    }
+
+    /* Floating Equalizer Wave Acceleration when Active */
+    .eq-fast .eq-bar-1 { animation-duration: 0.45s; }
+    .eq-fast .eq-bar-2 { animation-duration: 0.32s; }
+    .eq-fast .eq-bar-3 { animation-duration: 0.52s; }
+    .eq-fast .eq-bar-4 { animation-duration: 0.38s; }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.4);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.25);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.45);
+    }
+
+    /* Equalizer Bars Animation */
+    @keyframes eqBar {
+      0%, 100% { height: 25%; }
+      50% { height: 100%; }
+    }
+    .eq-bar-1 { animation: eqBar 0.9s ease-in-out infinite; }
+    .eq-bar-2 { animation: eqBar 0.6s ease-in-out infinite 0.2s; }
+    .eq-bar-3 { animation: eqBar 1.1s ease-in-out infinite 0.35s; }
+    .eq-bar-4 { animation: eqBar 0.75s ease-in-out infinite 0.1s; }
+
+    /* Ticket Stub Perforation */
+    .ticket-cutout {
+      position: relative;
+    }
+    .ticket-cutout::before,
+    .ticket-cutout::after {
+      content: '';
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      background-color: #0b0d13;
+      border-radius: 9999px;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 10;
+    }
+    .ticket-cutout::before { left: -10px; }
+    .ticket-cutout::after { right: -10px; }
+
+    /* Fade Slide Page Transition */
+    .view-enter {
+      animation: viewEnter 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes viewEnter {
+      from {
+        opacity: 0;
+        transform: translateY(16px) scale(0.985);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    /* Fullscreen CD Disc Page Transition Overlay */
+    #disc-transition-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+    #disc-transition-overlay.is-active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    #disc-transition-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(11, 13, 19, 0.88);
+      backdrop-filter: blur(18px);
+      opacity: 0;
+      transition: opacity 0.35s ease;
+    }
+    #disc-transition-overlay.is-active #disc-transition-backdrop {
+      opacity: 1;
+    }
+    .transition-disc-stage {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1rem;
+      transform: translateX(48vw) scale(0.55) rotate(-180deg);
+      opacity: 0;
+      transition:
+        transform 0.46s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.28s ease;
+    }
+    #disc-transition-overlay.phase-in .transition-disc-stage {
+      transform: translateX(0) scale(1.06) rotate(0deg);
+      opacity: 1;
+    }
+    #disc-transition-overlay.phase-out .transition-disc-stage {
+      transform: translateX(-48vw) scale(0.55) rotate(180deg);
+      opacity: 0;
+    }
+    .transition-disc-spin {
+      animation: spin 0.75s linear infinite;
+    }
+
+    /* Controlled Chaos / Editorial Zine Card Styles */
+    .zine-card {
+      position: relative;
+      transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.4s ease, border-color 0.3s ease;
+      will-change: transform;
+    }
+    @media (min-width: 1024px) {
+      .zine-tilt-left {
+        transform: rotate(-1.2deg) translateY(6px);
+      }
+      .zine-tilt-right {
+        transform: rotate(1.4deg) translateY(-10px);
+      }
+      .zine-tilt-slight {
+        transform: rotate(-0.7deg) translateY(-4px);
+      }
+      .zine-card:hover {
+        transform: rotate(0deg) translateY(-6px) scale(1.015);
+        z-index: 20;
+        box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.65);
+      }
+    }
+    .zine-tape {
+      position: absolute;
+      top: -10px;
+      left: 50%;
+      width: 68px;
+      height: 18px;
+      background: rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(4px);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      transform: translateX(-50%) rotate(-3deg);
+      pointer-events: none;
+      border-radius: 2px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-sky-500/30 selection:text-sky-200">
+
+  <!-- Reactive Parallax Grid & Cursor Spotlight -->
+  <div class="reactive-grid"></div>
+  <div class="cursor-spotlight"></div>
+
+  <!-- Giant Kinetic Watermark Typography Layer -->
+  <div id="bg-watermark-wrap" class="bg-watermark-wrap">
+    <div id="bg-watermark-text" class="bg-watermark-text">LIFE ARCHIVE</div>
+  </div>
+
+  <!-- Ambient Dynamic Background Glow -->
+  <div id="ambient-glow" class="fixed inset-0 pointer-events-none transition-all duration-700 opacity-65 z-0"
+       style="background: radial-gradient(circle at 50% 35%, rgba(56, 189, 248, 0.16), transparent 60%);"></div>
+
+  <!-- Top Navigation Bar (Visible especially inside Track views, minimal on Home) -->
+  <header id="top-nav" class="sticky top-0 z-40 border-b border-white/10 bg-[#0b0d13]/80 backdrop-blur-xl transition-all duration-300">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <!-- Brand / Return Home Button (Disc Icon Only) -->
+      <button onclick="navigateTo('home')" title="返回光碟櫃" class="flex items-center group focus:outline-none">
+        <div class="w-9 h-9 rounded-full bg-gradient-to-tr from-slate-700 via-slate-300 to-slate-600 p-[2px] shadow-md group-hover:rotate-90 transition-transform duration-500">
+          <div class="w-full h-full rounded-full bg-[#0b0d13] flex items-center justify-center relative">
+            <div class="w-2.5 h-2.5 rounded-full border border-white/60"></div>
+          </div>
+        </div>
+      </button>
+
+      <!-- Mini Disc Track Switcher (No Pill Borders, Disc & Title Only) -->
+      <nav id="mini-track-bar" class="hidden md:flex items-center gap-10 lg:gap-12">
+        <!-- Populated dynamically by JS -->
+      </nav>
+
+      <!-- Right Action: Back to Rack -->
+      <div class="flex items-center gap-3 min-w-[36px] justify-end">
+        <button id="back-home-btn" onclick="navigateTo('home')"
+                class="hidden items-center gap-2 px-2 py-1.5 text-xs font-medium text-slate-300 hover:text-white transition-all">
+          <i data-lucide="disc" class="w-3.5 h-3.5"></i>
+          <span>返回光碟櫃</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main id="app-container" class="relative z-10 flex-1 flex flex-col justify-center">
+    <!-- Views will be injected here -->
+  </main>
+
+  <!-- Photo Lightbox Modal (For Photography Track) -->
+  <div id="photo-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-md p-4" onclick="closePhotoModal()">
+    <div class="max-w-3xl w-full bg-slate-900/95 border border-white/15 rounded-3xl overflow-hidden shadow-2xl" onclick="event.stopPropagation()">
+      <div id="modal-photo-preview" class="h-72 sm:h-96 w-full relative flex items-end p-6">
+        <button onclick="closePhotoModal()" class="absolute top-4 right-4 w-10 h-10 rounded-full bg-black/50 hover:bg-black/80 text-white flex items-center justify-center border border-white/20 transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+        <div class="bg-black/55 backdrop-blur-md border border-white/15 rounded-2xl px-4 py-3 text-white">
+          <span id="modal-photo-cat" class="text-[11px] font-mono uppercase tracking-widest text-purple-300"></span>
+          <h3 id="modal-photo-title" class="text-xl font-bold mt-0.5"></h3>
+        </div>
+      </div>
+      <div class="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <p id="modal-photo-desc" class="text-sm text-slate-300 leading-relaxed"></p>
+        <div class="flex items-center gap-2.5 shrink-0">
+          <div id="modal-photo-exif" class="font-mono text-xs bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-slate-300"></div>
+          <button id="modal-edit-btn" onclick="openEditPhotoModal(currentViewingPhotoId)"
+                  class="px-3.5 py-2.5 rounded-xl bg-purple-500 hover:bg-purple-400 text-white text-xs font-bold flex items-center gap-1.5 transition">
+            <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+            <span>編輯</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Photo Edit Modal (Upload / Edit Photo Details) -->
+  <div id="photo-edit-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-md p-4" onclick="closeEditPhotoModal()">
+    <div class="max-w-lg w-full bg-slate-900/95 border border-white/15 rounded-3xl overflow-hidden shadow-2xl p-6 space-y-5" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between">
+        <div>
+          <span class="text-[11px] font-mono uppercase tracking-widest text-purple-300">EDIT PHOTO</span>
+          <h3 class="text-xl font-bold text-white mt-0.5">編輯照片</h3>
+        </div>
+        <button onclick="closeEditPhotoModal()" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <form id="edit-photo-form" onsubmit="saveEditedPhoto(event)" class="space-y-4">
+        <input type="hidden" id="edit-photo-id" />
+
+        <!-- Upload / Image Preview -->
+        <div class="space-y-2">
+          <label class="block text-xs font-medium text-slate-300">更換照片（上傳檔案或貼上圖片網址）</label>
+          <div class="flex items-center gap-3">
+            <div id="edit-photo-thumb" class="w-20 h-20 rounded-2xl border border-white/15 bg-slate-800 bg-cover bg-center shrink-0"></div>
+            <div class="flex-1 space-y-2">
+              <label class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-400/40 text-purple-200 text-xs font-medium cursor-pointer transition">
+                <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                <span>從裝置選擇照片</span>
+                <input type="file" id="edit-photo-file" accept="image/*" class="hidden" onchange="handlePhotoFileSelect(event)" />
+              </label>
+              <input id="edit-photo-url" type="text" placeholder="或貼上圖片網址 (https://...)"
+                     oninput="updateEditThumbPreview(this.value)"
+                     class="w-full px-3 py-1.5 rounded-xl bg-black/40 border border-white/15 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-purple-400 transition" />
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">照片標題</label>
+            <input id="edit-photo-title" type="text" required
+                   class="w-full px-3.5 py-2 rounded-xl bg-black/40 border border-white/15 text-sm text-white focus:outline-none focus:border-purple-400 transition" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">分類</label>
+            <select id="edit-photo-cat"
+                    class="w-full px-3.5 py-2 rounded-xl bg-black/40 border border-white/15 text-sm text-white focus:outline-none focus:border-purple-400 transition">
+              <option value="街拍">街拍</option>
+              <option value="風景">風景</option>
+              <option value="美食紀錄">美食紀錄</option>
+              <option value="人像">人像</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">拍攝地點</label>
+            <input id="edit-photo-location" type="text"
+                   class="w-full px-3.5 py-2 rounded-xl bg-black/40 border border-white/15 text-sm text-white focus:outline-none focus:border-purple-400 transition" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">相機參數 (EXIF)</label>
+            <input id="edit-photo-exif" type="text"
+                   class="w-full px-3.5 py-2 rounded-xl bg-black/40 border border-white/15 text-sm text-white focus:outline-none focus:border-purple-400 transition" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">照片故事 / 說明</label>
+          <textarea id="edit-photo-desc" rows="2"
+                    class="w-full px-3.5 py-2 rounded-xl bg-black/40 border border-white/15 text-sm text-white focus:outline-none focus:border-purple-400 transition resize-none"></textarea>
+        </div>
+
+        <div class="flex items-center justify-end gap-2.5 pt-2">
+          <button type="button" onclick="closeEditPhotoModal()"
+                  class="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium text-slate-300 transition">
+            取消
+          </button>
+          <button type="submit"
+                  class="px-5 py-2 rounded-xl bg-purple-500 hover:bg-purple-400 text-white text-xs font-bold shadow-lg shadow-purple-500/25 flex items-center gap-1.5 transition">
+            <i data-lucide="save" class="w-3.5 h-3.5"></i>
+            <span>儲存變更</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-6 right-6 z-50 translate-y-20 opacity-0 pointer-events-none transition-all duration-300 bg-slate-900/95 border border-white/20 text-white px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-3 backdrop-blur-xl">
+    <div class="w-2 h-2 rounded-full bg-emerald-400"></div>
+    <span id="toast-msg" class="text-sm font-medium">已複製連結</span>
+  </div>
+
+  <!-- Disc Wipe Page Transition Overlay -->
+  <div id="disc-transition-overlay" aria-hidden="true">
+    <div id="disc-transition-backdrop"></div>
+    <div class="transition-disc-stage">
+      <div class="relative w-56 h-56 sm:w-72 sm:h-72 flex items-center justify-center">
+        <div id="transition-disc-aura" class="absolute -inset-12 rounded-full blur-3xl opacity-70 pointer-events-none"></div>
+        <div id="transition-disc-body" class="cd-disc transition-disc-spin w-full h-full overflow-hidden">
+          <div class="cd-grooves"></div>
+          <div class="cd-holo"></div>
+          <div class="cd-inner-ring">
+            <div class="cd-spindle-hole"></div>
+          </div>
+        </div>
+      </div>
+      <div class="text-center space-y-0.5">
+        <div id="transition-disc-track" class="font-mono text-xs font-bold tracking-[0.25em] uppercase text-white/90">LOADING TRACK</div>
+        <div id="transition-disc-title" class="text-xl font-extrabold tracking-wide text-white">切換光碟中...</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. DATA & TRACK CONFIGURATIONS
+    // ==========================================
+    const TRACKS = [
+      {
+        id: 'about',
+        number: 'TRACK 01',
+        enTitle: 'ABOUT ME',
+        zhTitle: '關於我',
+        subtitle: '自我介紹 · MBTI · 專業經歷',
+        previewNote: 'ENFP-T 競選者 · 4 年 UI/UX 設計與前端開發 · 台中座標',
+        duration: '04:12',
+        accentHex: '#38bdf8',
+        glowRgba: 'rgba(56, 189, 248, 0.32)',
+        discGradient: 'linear-gradient(135deg, #0284c7 0%, #38bdf8 30%, #e0f2fe 50%, #0369a1 75%, #1e293b 100%)',
+        badgeClass: 'text-sky-300 border-sky-400/30 bg-sky-500/10',
+        ringClass: 'ring-sky-400/50',
+        icon: 'user'
+      },
+      {
+        id: 'cooking',
+        number: 'TRACK 02',
+        enTitle: 'COOKING LAB',
+        zhTitle: '廚房實驗室',
+        subtitle: '拿手食譜 · 料理日記 · 廚房好物',
+        previewNote: '麻婆豆腐 · 綠咖哩雞 · 巧克力戚風蛋糕 · 杯子蛋糕 · 巴斯克乳酪蛋糕 · 布丁',
+        duration: '03:48',
+        accentHex: '#fb923c',
+        glowRgba: 'rgba(251, 146, 60, 0.32)',
+        discGradient: 'linear-gradient(135deg, #c2410c 0%, #fb923c 32%, #fef3c7 52%, #b45309 76%, #292524 100%)',
+        badgeClass: 'text-orange-300 border-orange-400/30 bg-orange-500/10',
+        ringClass: 'ring-orange-400/50',
+        icon: 'chef-hat'
+      },
+      {
+        id: 'photography',
+        number: 'TRACK 03',
+        enTitle: 'LIGHT CATCHER',
+        zhTitle: '光影捕手',
+        subtitle: '攝影作品集 · 器材清單 · 私房踩點',
+        previewNote: 'Sony A7C II · 35mm 定焦街拍 · 合歡山銀河與藍調海岸',
+        duration: '05:06',
+        accentHex: '#c084fc',
+        glowRgba: 'rgba(192, 132, 252, 0.32)',
+        discGradient: 'linear-gradient(135deg, #6b21a8 0%, #c084fc 30%, #2dd4bf 52%, #4c1d95 78%, #1e1b4b 100%)',
+        badgeClass: 'text-purple-300 border-purple-400/30 bg-purple-500/10',
+        ringClass: 'ring-purple-400/50',
+        icon: 'camera'
+      },
+      {
+        id: 'fandom',
+        number: 'TRACK 04',
+        enTitle: 'STANNING LOG',
+        zhTitle: '應援日常',
+        subtitle: '本命牆 · 演唱會後記 · 周邊開箱',
+        previewNote: 'BABYMONSTER · Hearts2Hearts · IVE',
+        duration: '03:29',
+        accentHex: '#f472b6',
+        glowRgba: 'rgba(244, 114, 182, 0.32)',
+        discGradient: 'linear-gradient(135deg, #be185d 0%, #f472b6 32%, #fbcfe8 50%, #9333ea 76%, #1e1b4b 100%)',
+        badgeClass: 'text-pink-300 border-pink-400/30 bg-pink-500/10',
+        ringClass: 'ring-pink-400/50',
+        icon: 'sparkles'
+      },
+      {
+        id: 'contact',
+        number: 'TRACK 05',
+        enTitle: 'CONNECT & SOCIAL',
+        zhTitle: '聯絡方式',
+        subtitle: '社群傳送門 · 留言板 · 合作邀約',
+        previewNote: 'Instagram / Threads / YouTube · 設計合作與訪客音軌留言牆',
+        duration: '02:55',
+        accentHex: '#34d399',
+        glowRgba: 'rgba(52, 211, 153, 0.32)',
+        discGradient: 'linear-gradient(135deg, #047857 0%, #34d399 32%, #d1fae5 50%, #0f766e 76%, #064e3b 100%)',
+        badgeClass: 'text-emerald-300 border-emerald-400/30 bg-emerald-500/10',
+        ringClass: 'ring-emerald-400/50',
+        icon: 'send'
+      }
+    ];
+
+    // Cooking Recipes Data
+    const RECIPES = [
+      {
+        id: 'r1',
+        category: '中式家常',
+        title: '麻婆豆腐',
+        time: '20 分鐘',
+        difficulty: '★★☆',
+        tags: ['白飯殺手', '川味麻辣'],
+        desc: '經典川味家常菜，豆瓣醬炒出紅油香氣，搭配嫩豆腐、豬絞肉與現磨花椒粉，麻、辣、燙、鮮一次到位。',
+        ingredients: [
+          '嫩豆腐 1 盒（切小塊）',
+          '豬絞肉 150g',
+          '蒜末 3 瓣、薑末 1 小匙、蔥花 2 根',
+          '辣豆瓣醬 1.5 大匙、豆豉 1 小匙（切碎）',
+          '醬油 1 大匙、米酒 1 大匙、糖 1/2 小匙',
+          '花椒粉 1/2 小匙、高湯或水 200ml',
+          '太白粉水 適量（勾芡用）、香油 少許'
+        ],
+        steps: [
+          '熱鍋加少許油，先將豬絞肉炒至微焦出油，撥至鍋邊備用。',
+          '放入蒜末、薑末、辣豆瓣醬與豆豉，以小火炒出紅油與香氣。',
+          '倒入高湯（或水）、醬油、米酒與糖煮滾，再輕輕放入嫩豆腐塊，小火煨煮 5 分鐘讓豆腐入味。',
+          '分兩次淋入太白粉水輕推勾芡，起鍋前撒上花椒粉、蔥花並淋上少許香油即可。'
+        ]
+      },
+      {
+        id: 'r4',
+        category: '中式家常',
+        title: '綠咖哩雞',
+        time: '25 分鐘',
+        difficulty: '★★☆',
+        tags: ['南洋風味', '椰香下飯'],
+        desc: '香濃泰式綠咖哩醬炒香後融入醇厚椰奶，搭配軟嫩去骨雞腿肉與清脆蔬菜，微辣中帶有九層塔與檸檬葉的清香。',
+        ingredients: [
+          '去骨雞腿肉 2 片（切適口大小）',
+          '泰式綠咖哩醬 2 大匙',
+          '椰奶 250ml、雞高湯（或水）100ml',
+          '茄子 1 根（切段）、紅甜椒 半顆、小玉米筍 4 根',
+          '魚露 1.5 大匙、椰糖（或二砂）1 小匙',
+          '檸檬葉 3 片（撕碎）、九層塔 1 大把'
+        ],
+        steps: [
+          '熱鍋倒入約 50ml 濃椰奶小火煮至油水分離，加入泰式綠咖哩醬炒至散發濃郁香氣。',
+          '放入去骨雞腿肉翻炒至表面變白，接著倒入剩餘椰奶與高湯煮滾。',
+          '加入茄子、玉米筍與紅甜椒，中火煮約 6-8 分鐘至蔬菜熟透、雞肉軟嫩。',
+          '以魚露與糖調味，起鍋前加入檸檬葉與大量九層塔拌勻關火即可享用。'
+        ]
+      },
+      {
+        id: 'r2',
+        category: '西式烘焙',
+        title: '巧克力戚風蛋糕',
+        time: '60 分鐘',
+        difficulty: '★★☆',
+        tags: ['蓬鬆綿密', '濃郁可可'],
+        desc: '使用法芙娜無糖可可粉與植物油乳化，搭配細緻打發的蛋白霜，烤出如雲朵般輕盈濕潤、可可香氣濃郁的 6 吋戚風蛋糕。',
+        ingredients: [
+          '蛋黃 3 顆、蛋白 3 顆（冰蛋白較好打發）',
+          '無糖可可粉 15g、溫牛奶 55ml',
+          '植物油（如玄米油或沙拉油）35g',
+          '低筋麵粉 45g（過篩）',
+          '細砂糖 45g（蛋白霜用）',
+          '檸檬汁或白醋 幾滴（穩定蛋白霜）'
+        ],
+        steps: [
+          '溫牛奶與無糖可可粉拌勻成可可糊，加入植物油充分乳化，再篩入低筋麵粉拌至無粉粒，最後加入蛋黃拌成滑順蛋黃糊。',
+          '蛋白加幾滴檸檬汁，分 3 次加入細砂糖打發至濕性偏乾性發泡（提起打蛋器有小彎鉤）。',
+          '取 1/3 蛋白霜與蛋黃糊切拌均勻，再倒回剩餘蛋白霜中輕柔翻拌，避免消泡後倒入 6 吋中空模。',
+          '輕震兩下震出大氣泡，放入預熱好的烤箱以 160°C 烤 35-40 分鐘，出爐後立即倒扣完全放涼再脫模。'
+        ]
+      },
+      {
+        id: 'r5',
+        category: '西式烘焙',
+        title: '杯子蛋糕',
+        time: '40 分鐘',
+        difficulty: '★☆☆',
+        tags: ['零失敗烘焙', '下午茶首選'],
+        desc: '香甜柔軟的經典香草奶油杯子蛋糕，外層微酥、內裡濕潤鬆軟，出爐後可直接享用或擠上鮮奶油裝飾。',
+        ingredients: [
+          '無鹽奶油 60g（室溫軟化）',
+          '細砂糖 55g',
+          '全蛋 1 顆（室溫）、香草精 1/2 小匙',
+          '低筋麵粉 85g（過篩）',
+          '泡打粉 1/2 小匙',
+          '牛奶 45ml、紙杯模 6 個'
+        ],
+        steps: [
+          '室溫軟化的無鹽奶油加入細砂糖，用打蛋器打至顏色變白、質地蓬鬆羽狀。',
+          '蛋液分 2-3 次加入並確實拌勻，再滴入香草精增加香氣。',
+          '篩入低筋麵粉與泡打粉，與牛奶交替分兩次加入，以刮刀輕柔拌勻至無乾粉。',
+          '將麵糊裝入紙杯模約 7 分滿，放入預熱 175°C 的烤箱烤 20-22 分鐘，竹籤插入不沾黏即完成。'
+        ]
+      },
+      {
+        id: 'r3',
+        category: '甜點',
+        title: '巴斯克乳酪蛋糕',
+        time: '45 分鐘',
+        difficulty: '★☆☆',
+        tags: ['零失敗甜點', '焦香流心'],
+        desc: '經典原味焦香巴斯克乳酪蛋糕，高溫烘烤出微苦焦糖化的外皮，內餡綿密滑順、奶香濃郁，冷藏後風味更佳。',
+        ingredients: [
+          '奶油乳酪 250g（室溫軟化）',
+          '細砂糖 70g',
+          '全蛋 2 顆、蛋黃 1 顆（室溫）',
+          '動物性鮮奶油 150ml',
+          '低筋麵粉 10g（過篩）',
+          '香草精 1/2 小匙（可省略）'
+        ],
+        steps: [
+          '室溫軟化的奶油乳酪加入細砂糖，以刮刀或打蛋器攪拌至滑順無顆粒。',
+          '分次加入全蛋與蛋黃，每次都要確實拌勻後再加下一顆，再拌入香草精。',
+          '倒入動物性鮮奶油攪拌均勻，最後篩入低筋麵粉輕拌至無粉粒。',
+          '麵糊過篩倒入鋪好揉皺烘焙紙的 6 吋圓模，預熱 220°C 烤 25-28 分鐘，放涼後冷藏隔夜即可享用。'
+        ]
+      },
+      {
+        id: 'r6',
+        category: '甜點',
+        title: '布丁',
+        time: '40 分鐘',
+        difficulty: '★☆☆',
+        tags: ['滑嫩蛋香', '微苦焦糖'],
+        desc: '手工烤製的經典焦糖布丁，底部是琥珀色微苦焦糖液，搭配入口即化、奶蛋香十足的零氣孔滑嫩布丁體。',
+        ingredients: [
+          '焦糖：細砂糖 50g、常溫水 1.5 大匙、熱水 1 大匙',
+          '布丁液：全蛋 2 顆、蛋黃 1 顆',
+          '鮮奶 250ml、動物性鮮奶油 50ml',
+          '細砂糖 40g',
+          '香草精 幾滴（去蛋腥增香）'
+        ],
+        steps: [
+          '細砂糖與常溫水倒入小鍋以中小火煮至琥珀焦糖色（勿攪拌），關火迅速倒入熱水拌勻，趁熱倒入布丁杯底備用。',
+          '鮮奶、鮮奶油與細砂糖加熱至微溫、砂糖融化即可（不需煮沸）。',
+          '全蛋與蛋黃輕輕打散（避免打出過多氣泡），將溫熱牛奶液慢慢倒入蛋液中拌勻並滴入香草精。',
+          '布丁液過篩 2 次後倒入杯中，烤盤注入熱水，以 150°C 水浴法烤 30-35 分鐘，放涼冷藏後即可倒扣享用。'
+        ]
+      }
+    ];
+
+    // Photography Gallery Data
+    const PHOTOS = [
+      {
+        id: 'p1',
+        category: '街拍',
+        title: '悠閒的下午時光',
+        location: 'Taichung · City Walk',
+        exif: '35mm · f/2.2 · 1/250s · ISO 160',
+        image: 'https://i.meee.com.tw/MOGFPpv.jpg',
+        gradient: 'linear-gradient(135deg, #2e1f27 0%, #9f5f58 45%, #f59e0b 100%)',
+        desc: '傍晚時分的金黃色夕陽穿過樹梢與紅磚建築，為城市街道染上一層溫柔又悠閒的午後光影。'
+      },
+      {
+        id: 'p2',
+        category: '風景',
+        title: '聖光',
+        location: 'Ocean · Horizon',
+        exif: '50mm · f/5.6 · 1/1000s · ISO 100',
+        image: 'https://i.meee.com.tw/13zEmaf.jpg',
+        gradient: 'linear-gradient(135deg, #1e293b 0%, #475569 50%, #fde68a 100%)',
+        desc: '厚重雲層中透出一道耶穌光，金黃色光束灑落在平靜的海面上，展現靜謐而神聖的時刻。'
+      },
+      {
+        id: 'p3',
+        category: '美食紀錄',
+        title: '悠閒下午時光',
+        location: 'Taichung · Cafe',
+        exif: '35mm · f/2.0 · 1/125s · ISO 400',
+        image: 'https://i.meee.com.tw/D8VT6sQ.jpg',
+        gradient: 'linear-gradient(135deg, #451a03 0%, #b45309 50%, #fde68a 100%)',
+        desc: '暖黃燈光下的焗烤潛艇堡、金黃脆薯與新鮮生菜沙拉，搭配一杯冰涼茶飲，享受最放鬆的午後食光。'
+      },
+      {
+        id: 'p7',
+        category: '美食紀錄',
+        title: '精緻早午餐',
+        location: 'Taichung · Brunch',
+        exif: '28mm · f/2.2 · 1/160s · ISO 250',
+        image: 'https://i.meee.com.tw/chTtrAg.jpg',
+        gradient: 'linear-gradient(135deg, #78350f 0%, #d97706 50%, #fef3c7 100%)',
+        desc: '豐盛的早午餐拼盤、香煎雞腿燉飯與法式吐司，滿滿一桌色彩與香氣交織的完美週末早晨。'
+      },
+      {
+        id: 'p4',
+        category: '人像',
+        title: '暗夜輪廓',
+        location: 'Studio · Monochrome',
+        exif: '50mm · f/1.8 · 1/200s · ISO 800',
+        image: 'https://i.meee.com.tw/xj4nrnt.jpg',
+        gradient: 'linear-gradient(135deg, #000000 0%, #27272a 55%, #71717a 100%)',
+        desc: '極致黑白的高對比光影，將背景隱入純黑之中，只留下白色毛帽與背影的俐落線條，充滿街頭與嘻哈張力。'
+      },
+      {
+        id: 'p8',
+        category: '人像',
+        title: '藍調夜行',
+        location: 'Taichung · Night Walk',
+        exif: '35mm · f/1.8 · 1/80s · ISO 1600',
+        image: 'https://i.meee.com.tw/0CJ2kX3.jpg',
+        gradient: 'linear-gradient(135deg, #0f172a 0%, #0369a1 55%, #38bdf8 100%)',
+        desc: '冷冽的藍色夜間建築燈光與臉龐上的暖色微光形成強烈對比，呈現出如電影劇照般的靜謐都會氛圍。'
+      },
+      {
+        id: 'p5',
+        category: '街拍',
+        title: 'Mazda Iconic SP',
+        location: 'Exhibition · Concept Car',
+        exif: '28mm · f/1.8 · 1/125s · ISO 400',
+        image: 'https://i.meee.com.tw/qYH7UGi.jpg',
+        gradient: 'linear-gradient(135deg, #18181b 0%, #991b1b 55%, #ef4444 100%)',
+        desc: '純白圓形光環展台上的緋紅概念跑車，流線型車身與上掀式車門在極簡空間中充滿未來感。'
+      },
+      {
+        id: 'p6',
+        category: '風景',
+        title: '棉花糖白雲',
+        location: 'Sky · Afternoon',
+        exif: '35mm · f/8.0 · 1/500s · ISO 100',
+        image: 'https://i.meee.com.tw/MHco5l9.jpg',
+        gradient: 'linear-gradient(135deg, #0c4a6e 0%, #0284c7 50%, #fef08a 100%)',
+        desc: '深藍晴空襯托著被夕陽染上暖黃色澤的蓬鬆白雲，就像漂浮在天際的巨型棉花糖。'
+      }
+    ];
+
+    // Guestbook Initial Messages
+    let guestbookMessages = [
+      {
+        name: 'KAI_DESIGN',
+        type: '設計合作',
+        message: '超喜歡這個 3D 雷射光碟的設計概念！質感跟轉場都超順暢，有機會想聊聊品牌視覺合作！',
+        time: '2 小時前',
+        color: 'text-sky-300 bg-sky-500/10 border-sky-400/30'
+      },
+      {
+        name: '小麥愛吃甜點',
+        type: '食譜交流',
+        message: '照著你的巴斯克食譜烤了一次，真的超級流心！感謝無私分享～',
+        time: '1 天前',
+        color: 'text-orange-300 bg-orange-500/10 border-orange-400/30'
+      },
+      {
+        name: 'Mina_35mm',
+        type: '攝影約拍',
+        message: '很喜歡你的日系街拍色調！下個月也會去台中玩，希望可以交流私房拍攝點。',
+        time: '3 天前',
+        color: 'text-purple-300 bg-purple-500/10 border-purple-400/30'
+      }
+    ];
+
+    // Current Application State
+    let currentRoute = 'home';
+    let currentRecipeFilter = '全部';
+    let currentPhotoFilter = '全部';
+    let activeHoverTrackId = null;
+    let activeCarouselIndex = 0;
+    let currentViewingPhotoId = null;
+    let isTransitioning = false;
+    // Load saved photo edits from localStorage if available
+    try {
+      const savedPhotos = localStorage.getItem('you_archive_photos');
+      if (savedPhotos) {
+        const parsed = JSON.parse(savedPhotos);
+        if (Array.isArray(parsed) && parsed.length) {
+          PHOTOS.splice(0, PHOTOS.length, ...parsed);
+        }
+      }
+    } catch (e) {
+      // Ignore storage read errors
+    }
+
+    // ==========================================
+    // 2. NAVIGATION & CORE RENDERING
+    // ==========================================
+    function applyRoute(routeId) {
+      currentRoute = routeId;
+      activeHoverTrackId = null;
+      window.scrollTo({ top: 0, behavior: 'auto' });
+
+      const ambientGlow = document.getElementById('ambient-glow');
+      const backBtn = document.getElementById('back-home-btn');
+      const miniTrackBar = document.getElementById('mini-track-bar');
+      const watermarkWrap = document.getElementById('bg-watermark-wrap');
+
+      if (routeId === 'home') {
+        watermarkWrap.classList.remove('hidden');
+        backBtn.classList.add('hidden');
+        backBtn.classList.remove('flex');
+        miniTrackBar.classList.add('hidden');
+        miniTrackBar.classList.remove('flex');
+        renderHome();
+        updateCarouselLayout(activeCarouselIndex);
+      } else {
+        const track = TRACKS.find(t => t.id === routeId) || TRACKS[0];
+        document.documentElement.style.setProperty('--theme-color', track.accentHex);
+        document.documentElement.style.setProperty('--theme-glow', track.glowRgba);
+        ambientGlow.style.background = `radial-gradient(circle at 50% 15%, ${track.glowRgba}, transparent 65%)`;
+        watermarkWrap.classList.add('hidden');
+        backBtn.classList.remove('hidden');
+        backBtn.classList.add('flex');
+        miniTrackBar.classList.add('hidden');
+        miniTrackBar.classList.remove('flex');
+        miniTrackBar.classList.add('md:flex');
+        renderMiniTrackSwitcher(routeId);
+        renderTrackDetail(track);
+        if (routeId === 'fandom') {
+          setTimeout(() => {
+            initAsaDoll3D();
+            initJiwooDoll3D();
+            initReiDoll3D();
+          }, 50);
+        }
+      }
+
+      lucide.createIcons();
+    }
+
+    function navigateTo(routeId, skipAnimation = false) {
+      if (isTransitioning || (routeId === currentRoute && !skipAnimation && document.getElementById('app-container').innerHTML.trim() !== '')) {
+        return;
+      }
+
+      const overlay = document.getElementById('disc-transition-overlay');
+      if (skipAnimation || !overlay) {
+        applyRoute(routeId);
+        return;
+      }
+
+      isTransitioning = true;
+      const targetTrack = routeId === 'home'
+        ? { number: 'MAIN RACK', zhTitle: '返回光碟櫃', discGradient: 'linear-gradient(135deg, #334155 0%, #94a3b8 35%, #f8fafc 50%, #475569 75%, #0f172a 100%)', glowRgba: 'rgba(148, 163, 184, 0.35)', accentHex: '#e2e8f0' }
+        : (TRACKS.find(t => t.id === routeId) || TRACKS[0]);
+
+      const discBody = document.getElementById('transition-disc-body');
+      const discAura = document.getElementById('transition-disc-aura');
+      const discTrackLabel = document.getElementById('transition-disc-track');
+      const discTitleLabel = document.getElementById('transition-disc-title');
+
+      discBody.style.background = targetTrack.discGradient;
+      discAura.style.background = `radial-gradient(circle, ${targetTrack.glowRgba.replace('0.32', '0.7')}, transparent 70%)`;
+      discTrackLabel.textContent = `NOW LOADING · ${targetTrack.number}`;
+      discTrackLabel.style.color = targetTrack.accentHex;
+      discTitleLabel.textContent = targetTrack.zhTitle;
+
+      // Reset classes & trigger slide-in
+      overlay.classList.remove('phase-out');
+      overlay.classList.add('is-active');
+      void overlay.offsetWidth;
+      overlay.classList.add('phase-in');
+
+      // Swap route while disc is centered
+      setTimeout(() => {
+        applyRoute(routeId);
+        overlay.classList.remove('phase-in');
+        overlay.classList.add('phase-out');
+      }, 420);
+
+      // Hide overlay cleanly after slide-out
+      setTimeout(() => {
+        overlay.classList.remove('is-active', 'phase-out');
+        isTransitioning = false;
+      }, 860);
+    }
+
+    function renderMiniTrackSwitcher(activeId) {
+      const container = document.getElementById('mini-track-bar');
+      container.innerHTML = TRACKS.map(t => {
+        const isActive = t.id === activeId;
+        return `
+          <button onclick="navigateTo('${t.id}')"
+                  class="flex items-center gap-2 py-1 text-xs font-medium transition-all ${
+                    isActive
+                      ? 'text-white font-bold'
+                      : 'text-slate-400 hover:text-white'
+                  }">
+            <span class="w-4 h-4 rounded-full inline-block relative ${isActive ? 'animate-spin-slow' : ''}"
+                  style="background: ${t.discGradient}; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.4);">
+              <span class="w-1 h-1 rounded-full bg-[#0b0d13] absolute inset-0 m-auto"></span>
+            </span>
+            <span>${t.zhTitle}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    // ==========================================
+    // 3. HOME VIEW: SINGLE HERO 3D DISC + SLIDE FOR MORE
+    // ==========================================
+    function renderHome() {
+      const app = document.getElementById('app-container');
+      app.innerHTML = `
+        <section class="min-h-[calc(100vh-4rem)] flex flex-col justify-center items-center max-w-[1680px] w-full mx-auto px-3 sm:px-6 lg:px-10 py-3 sm:py-5 overflow-hidden view-enter">
+          
+          <!-- Hero Header -->
+          <div id="home-hero-header" class="text-center max-w-2xl mx-auto space-y-1 transition-transform duration-300 mb-1 sm:mb-2"
+               style="transform: translate3d(calc(var(--cam-tx) * 0.45), calc(var(--cam-ty) * 0.45), 0);">
+            <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/[0.04] border border-white/10 text-xs font-mono tracking-widest text-sky-300 transition-colors duration-300" id="hero-pill">
+              <i data-lucide="disc-3" class="w-3.5 h-3.5 animate-spin-slow"></i>
+              <span>HOVER TO FOCUS · CLICK DISC TO PLAY</span>
+            </div>
+            <h1 class="text-2xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-white">
+              You的個人檔案
+              <span class="block text-sm sm:text-base font-mono font-semibold tracking-widest text-slate-400 mt-1">MY AUDIO &amp; LIFE ARCHIVE</span>
+            </h1>
+          </div>
+
+          <!-- Single Centered Giant 3D Disc Carousel Stage -->
+          <div class="w-full my-auto disc-stage flex items-center justify-center relative">
+            <div id="disc-camera-rig" class="camera-rig w-full">
+              <div id="disc-carousel-viewport" class="disc-carousel-viewport select-none">
+                ${TRACKS.map((track, idx) => `
+                  <div data-slide-index="${idx}"
+                       data-track-id="${track.id}"
+                       onmouseenter="handleDiscSlideHover(${idx})"
+                       onclick="handleDiscSlideClick(${idx}, '${track.id}')"
+                       class="disc-slide-item group cursor-pointer flex flex-col items-center justify-center">
+                    
+                    <!-- Top Track Tag -->
+                    <div class="mb-2.5 sm:mb-3.5 flex items-center gap-2">
+                      <span class="font-mono text-[10px] sm:text-xs font-bold tracking-widest px-3 py-0.5 rounded-full border ${track.badgeClass}">
+                        ${track.number}
+                      </span>
+                      <span class="font-mono text-xs text-slate-400">${track.duration}</span>
+                    </div>
+
+                    <!-- Giant Standalone 3D CD Disc (~1/2 Screen Height) -->
+                    <div class="relative w-[min(64vw,42vh)] h-[min(64vw,42vh)] max-w-[410px] max-h-[410px] min-w-[210px] min-h-[210px] flex items-center justify-center">
+                      <!-- Ambient Aura Behind Every Disc (Natural Radial Diffusion) -->
+                      <div class="disc-aura absolute -inset-16 rounded-full opacity-55 blur-3xl transition-all duration-500 pointer-events-none"
+                           style="background: radial-gradient(circle, ${track.glowRgba.replace('0.32', '0.55')} 0%, ${track.glowRgba.replace('0.32', '0.18')} 48%, transparent 75%);"></div>
+
+                      <!-- 3D Thickness Rim -->
+                      <div class="cd-rim-3d"></div>
+
+                      <!-- Main Rotating Disc Body -->
+                      <div class="cd-disc cd-spin-layer w-full h-full overflow-hidden"
+                           style="background: ${track.discGradient};">
+                        <!-- Concentric Data Grooves -->
+                        <div class="cd-grooves"></div>
+                        <!-- Rainbow Holographic Reflection -->
+                        <div class="cd-holo"></div>
+                        
+                        <!-- Printed Curved Label Text on Disc -->
+                        <div class="flex absolute inset-0 flex-col justify-between p-5 sm:p-7 pointer-events-none select-none">
+                          <div class="flex justify-between items-center text-[10px] sm:text-xs font-mono font-bold tracking-widest text-white/85 drop-shadow">
+                            <span>STEREO</span>
+                            <span>DIGITAL</span>
+                          </div>
+                          <div class="text-center mt-auto">
+                            <span class="text-[10px] sm:text-xs font-mono tracking-[0.2em] uppercase text-white/95 bg-black/45 px-3 py-1 rounded-full backdrop-blur-xs">
+                              ${track.enTitle}
+                            </span>
+                          </div>
+                        </div>
+
+                        <!-- Clear Polycarbonate Hub & Center Hole -->
+                        <div class="cd-inner-ring">
+                          <div class="cd-spindle-hole"></div>
+                        </div>
+                      </div>
+
+                      <!-- Center Play Action Badge on Active Disc -->
+                      <div class="disc-play-btn absolute bottom-3 right-3 sm:bottom-4 sm:right-4 w-11 h-11 sm:w-13 sm:h-13 rounded-full bg-white text-slate-950 shadow-2xl flex items-center justify-center opacity-0 scale-90 transition-all duration-300">
+                        <i data-lucide="play" class="w-5 h-5 fill-current ml-0.5"></i>
+                      </div>
+                    </div>
+
+                    <!-- Disc Sleeve Info Card Below -->
+                    <div class="mt-4 sm:mt-5 w-64 sm:w-80 bg-white/[0.05] border border-white/15 rounded-2xl p-3 sm:p-4 text-center backdrop-blur-md transition-all duration-300 shadow-xl">
+                      <div class="flex items-center justify-center gap-2 text-white font-bold text-base sm:text-xl">
+                        <i data-lucide="${track.icon}" class="w-4 h-4 sm:w-5 sm:h-5 shrink-0" style="color: ${track.accentHex};"></i>
+                        <span>${track.zhTitle}</span>
+                      </div>
+                    </div>
+
+                  </div>
+                `).join('')}
+              </div>
+
+              <!-- Shelf Base Line & Quick Slide Indicators -->
+              <div class="max-w-3xl mx-auto mt-1 flex flex-col items-center gap-2.5">
+                <div id="shelf-glow-line" class="h-[2px] w-full bg-gradient-to-r from-transparent via-white/30 to-transparent transition-all duration-500"></div>
+                <div class="flex items-center gap-3">
+                  <div id="carousel-dots" class="flex items-center gap-2">
+                    ${TRACKS.map((t, i) => `
+                      <button onclick="setCarouselIndex(${i})" onmouseenter="setCarouselIndex(${i})" aria-label="切換至 ${t.zhTitle}"
+                              data-dot-index="${i}"
+                              class="h-2 rounded-full transition-all duration-300 ${i === activeCarouselIndex ? 'w-7 bg-sky-400' : 'w-2 bg-white/25 hover:bg-white/50'}"></button>
+                    `).join('')}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Live Reactive Deck Preview Bar (Synced with Centered Disc) -->
+          <div id="live-deck-bar" class="w-full max-w-5xl mx-auto mt-2 bg-white/[0.03] border border-white/10 rounded-2xl px-4 sm:px-6 py-3 backdrop-blur-xl flex flex-col gap-3 transition-all duration-300">
+            <div class="w-full flex flex-col sm:flex-row items-center justify-between gap-3">
+              <div class="flex items-center gap-3.5">
+                <!-- Reactive Equalizer -->
+                <div id="deck-eq" class="flex items-end gap-1 h-5 w-6 justify-center eq-fast">
+                  <span class="w-1 rounded-full bg-sky-400 eq-bar-1"></span>
+                  <span class="w-1 rounded-full bg-sky-400 eq-bar-2"></span>
+                  <span class="w-1 rounded-full bg-sky-400 eq-bar-3"></span>
+                  <span class="w-1 rounded-full bg-sky-400 eq-bar-4"></span>
+                </div>
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span id="deck-track-badge" class="font-mono text-[11px] font-bold text-sky-300">DISC 01 / 05</span>
+                    <span id="deck-track-title" class="text-sm font-bold text-white">關於我 (ABOUT ME)</span>
+                  </div>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 font-mono text-xs text-slate-400 shrink-0">
+                <a id="deck-spotify-link" href="https://open.spotify.com/track/1gkM82M0z4d4sx1WYnV3aC?si=41jxL5zxQfS6t3054t5siw&utm_source=copy-link&rowId=be7eb939f5da7014"
+                   target="_blank" rel="noopener noreferrer"
+                   class="hidden px-2.5 py-1 rounded-lg bg-[#1DB954]/15 hover:bg-[#1DB954]/25 border border-[#1DB954]/40 text-[#1DB954] transition items-center gap-1">
+                  <span>Spotify</span>
+                  <i data-lucide="external-link" class="w-3 h-3"></i>
+                </a>
+                <span id="deck-duration" class="px-2.5 py-1 rounded-lg bg-black/40 border border-white/10 text-white">▶ 04:12</span>
+              </div>
+            </div>
+            <!-- Auto-expanded Spotify Embed for Active Disc -->
+            <div id="deck-spotify-wrap" class="hidden w-full rounded-xl overflow-hidden bg-black/40 border border-sky-400/20"></div>
+          </div>
+
+        </section>
+      `;
+
+      bindCarouselInteractions();
+    }
+
+    function handleDiscSlideHover(index) {
+      if (currentRoute !== 'home') return;
+      if (index !== activeCarouselIndex) {
+        setCarouselIndex(index);
+      }
+    }
+
+    function handleDiscSlideClick(index, trackId) {
+      if (window._carouselDragged) return;
+      if (index === activeCarouselIndex) {
+        navigateTo(trackId);
+      } else {
+        setCarouselIndex(index);
+      }
+    }
+
+    function shiftCarousel(delta) {
+      const next = Math.max(0, Math.min(TRACKS.length - 1, activeCarouselIndex + delta));
+      setCarouselIndex(next);
+    }
+
+    function setCarouselIndex(index) {
+      activeCarouselIndex = Math.max(0, Math.min(TRACKS.length - 1, index));
+      updateCarouselLayout(activeCarouselIndex);
+    }
+
+    function updateCarouselLayout(centerIdx) {
+      if (currentRoute !== 'home') return;
+      const viewport = document.getElementById('disc-carousel-viewport');
+      if (!viewport) return;
+
+      const slides = viewport.querySelectorAll('.disc-slide-item');
+      const isMobile = window.innerWidth < 640;
+      const stepX = isMobile ? Math.min(window.innerWidth * 0.62, 240) : Math.min(window.innerWidth * 0.34, 420);
+
+      slides.forEach((slide, idx) => {
+        const offset = idx - centerIdx;
+        const absOffset = Math.abs(offset);
+        const aura = slide.querySelector('.disc-aura');
+        const playBtn = slide.querySelector('.disc-play-btn');
+
+        if (offset === 0) {
+          slide.classList.add('is-center');
+          slide.style.transform = 'translate3d(-50%, -50%, 60px) scale(1) rotateY(0deg)';
+          slide.style.opacity = '1';
+          slide.style.filter = 'none';
+          slide.style.zIndex = '30';
+          slide.style.pointerEvents = 'auto';
+          if (aura) {
+            aura.style.opacity = '0.95';
+            aura.style.transform = 'scale(1.12)';
+          }
+          if (playBtn) {
+            playBtn.style.opacity = '1';
+            playBtn.style.transform = 'scale(1)';
+          }
+        } else {
+          slide.classList.remove('is-center');
+          const translateX = offset * stepX;
+          const scale = Math.max(0.56, 0.74 - (absOffset - 1) * 0.12);
+          const rotY = offset > 0 ? -32 : 32;
+          const translateZ = -160 * absOffset;
+          slide.style.transform = `translate3d(calc(-50% + ${translateX}px), -50%, ${translateZ}px) scale(${scale}) rotateY(${rotY}deg)`;
+          slide.style.opacity = absOffset === 1 ? '0.45' : (absOffset === 2 ? '0.2' : '0');
+          slide.style.filter = absOffset === 1 ? 'blur(0.6px) saturate(0.75)' : 'blur(1.5px) saturate(0.5)';
+          slide.style.zIndex = String(20 - absOffset);
+          slide.style.pointerEvents = absOffset <= 2 ? 'auto' : 'none';
+          if (aura) {
+            aura.style.opacity = absOffset === 1 ? '0.45' : '0.2';
+            aura.style.transform = 'scale(0.95)';
+          }
+          if (playBtn) {
+            playBtn.style.opacity = '0';
+            playBtn.style.transform = 'scale(0.85)';
+          }
+        }
+      });
+
+      const track = TRACKS[centerIdx];
+      document.querySelectorAll('#carousel-dots button').forEach((dot, i) => {
+        if (i === centerIdx) {
+          dot.className = 'h-2 w-7 rounded-full transition-all duration-300';
+          dot.style.backgroundColor = track.accentHex;
+        } else {
+          dot.className = 'h-2 w-2 rounded-full bg-white/25 hover:bg-white/50 transition-all duration-300';
+          dot.style.backgroundColor = '';
+        }
+      });
+
+      activateDiscStage(track.id, centerIdx);
+    }
+
+    function bindCarouselInteractions() {
+      const viewport = document.getElementById('disc-carousel-viewport');
+      if (!viewport) return;
+
+      let isDragging = false;
+      let startX = 0;
+      let wheelCooldown = false;
+
+      const onPointerDown = (clientX) => {
+        isDragging = true;
+        startX = clientX;
+        window._carouselDragged = false;
+      };
+
+      const onPointerMove = (clientX) => {
+        if (!isDragging) return;
+        const deltaX = clientX - startX;
+        if (Math.abs(deltaX) > 36) {
+          window._carouselDragged = true;
+          isDragging = false;
+          if (deltaX < 0) {
+            shiftCarousel(1);
+          } else {
+            shiftCarousel(-1);
+          }
+        }
+      };
+
+      const onPointerUp = () => {
+        isDragging = false;
+        setTimeout(() => { window._carouselDragged = false; }, 60);
+      };
+
+      viewport.addEventListener('mousedown', (e) => onPointerDown(e.clientX));
+      window.addEventListener('mousemove', (e) => onPointerMove(e.clientX));
+      window.addEventListener('mouseup', onPointerUp);
+
+      viewport.addEventListener('touchstart', (e) => {
+        if (e.touches[0]) onPointerDown(e.touches[0].clientX);
+      }, { passive: true });
+      viewport.addEventListener('touchmove', (e) => {
+        if (e.touches[0]) onPointerMove(e.touches[0].clientX);
+      }, { passive: true });
+      viewport.addEventListener('touchend', onPointerUp);
+
+      viewport.addEventListener('wheel', (e) => {
+        if (wheelCooldown) return;
+        const dominantDelta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+        if (Math.abs(dominantDelta) > 18) {
+          e.preventDefault();
+          wheelCooldown = true;
+          shiftCarousel(dominantDelta > 0 ? 1 : -1);
+          setTimeout(() => { wheelCooldown = false; }, 480);
+        }
+      }, { passive: false });
+    }
+
+    function activateDiscStage(trackId, index) {
+      if (currentRoute !== 'home') return;
+      activeHoverTrackId = trackId;
+      const track = TRACKS[index];
+      if (!track) return;
+
+      const root = document.documentElement;
+      root.style.setProperty('--theme-color', track.accentHex);
+      root.style.setProperty('--theme-glow', track.glowRgba);
+
+      document.getElementById('ambient-glow').style.background =
+        `radial-gradient(circle at 50% 44%, ${track.glowRgba}, transparent 62%)`;
+
+      const watermark = document.getElementById('bg-watermark-text');
+      if (watermark) {
+        watermark.textContent = track.enTitle;
+        watermark.classList.add('is-active');
+      }
+
+      const shelfLine = document.getElementById('shelf-glow-line');
+      if (shelfLine) {
+        shelfLine.style.background = `linear-gradient(90deg, transparent, ${track.accentHex}, transparent)`;
+        shelfLine.style.boxShadow = `0 0 24px ${track.glowRgba}`;
+      }
+      const heroPill = document.getElementById('hero-pill');
+      if (heroPill) {
+        heroPill.style.borderColor = track.accentHex;
+        heroPill.style.color = track.accentHex;
+      }
+
+      const deckBar = document.getElementById('live-deck-bar');
+      const deckEq = document.getElementById('deck-eq');
+      const deckBadge = document.getElementById('deck-track-badge');
+      const deckTitle = document.getElementById('deck-track-title');
+      const deckDuration = document.getElementById('deck-duration');
+      const deckSpotifyWrap = document.getElementById('deck-spotify-wrap');
+      const deckSpotifyLink = document.getElementById('deck-spotify-link');
+
+      // 同步更新下方播放列的編號、標題、時長與主題色
+      if (deckBadge) {
+        deckBadge.textContent = `DISC 0${index + 1} / 0${TRACKS.length}`;
+        deckBadge.style.color = track.accentHex;
+      }
+      if (deckTitle) {
+        deckTitle.textContent = `${track.zhTitle} (${track.enTitle})`;
+      }
+      if (deckDuration) {
+        deckDuration.textContent = `▶ ${track.duration}`;
+      }
+      if (deckBar) {
+        deckBar.style.borderColor = `${track.accentHex}40`;
+      }
+      if (deckEq) {
+        deckEq.querySelectorAll('span').forEach(bar => {
+          bar.style.backgroundColor = track.accentHex;
+        });
+      }
+
+      // Auto-load Spotify player when focusing Disc 01, 02, or 03
+      if (deckSpotifyWrap && deckSpotifyLink) {
+        const deckSpotifyMap = {
+          about: {
+            id: '1gkM82M0z4d4sx1WYnV3aC',
+            url: 'https://open.spotify.com/track/1gkM82M0z4d4sx1WYnV3aC?si=41jxL5zxQfS6t3054t5siw&utm_source=copy-link&rowId=be7eb939f5da7014'
+          },
+          cooking: {
+            id: '4B0JvthVoAAuygILe3n4Bs',
+            url: 'https://open.spotify.com/track/4B0JvthVoAAuygILe3n4Bs?si=-nhIo7DXSz-aY77ZUNwR_Q&utm_source=copy-link&rowId=aa0edf3b8de5e25b'
+          },
+          photography: {
+            id: '30TmLgK0ja5O8q9l4BShIX',
+            url: 'https://open.spotify.com/track/30TmLgK0ja5O8q9l4BShIX?si=ivOvGhVCThy3h3gFUhnnAg&utm_source=copy-link&rowId=2ba94ba102087a6a'
+          },
+          fandom: {
+            id: '3Vqe75qMPQP62qE3zr9WLg',
+            url: 'https://open.spotify.com/track/3Vqe75qMPQP62qE3zr9WLg?si=pOdjfZyLRRiRV4r6hlYUKg&utm_source=copy-link&rowId=afa5a058e8aff61e'
+          },
+          contact: {
+            id: '7dJYggqjKo71KI9sLzqCs8',
+            url: 'https://open.spotify.com/track/7dJYggqjKo71KI9sLzqCs8?si=bnl1SvYFTuO0EK4pjq18qA&utm_source=copy-link&rowId=2647f2c45dd019e7'
+          }
+        };
+
+        const spotifyConfig = deckSpotifyMap[track.id];
+        if (spotifyConfig) {
+          deckSpotifyWrap.classList.remove('hidden');
+          deckSpotifyLink.classList.remove('hidden');
+          deckSpotifyLink.classList.add('inline-flex');
+          deckSpotifyLink.href = spotifyConfig.url;
+          if (deckSpotifyWrap.dataset.trackId !== spotifyConfig.id) {
+            deckSpotifyWrap.dataset.trackId = spotifyConfig.id;
+            deckSpotifyWrap.innerHTML = `
+              <iframe src="https://open.spotify.com/embed/track/${spotifyConfig.id}?utm_source=generator&theme=0"
+                      width="100%" height="80" frameBorder="0" allowfullscreen=""
+                      allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                      loading="lazy"></iframe>
+            `;
+          }
+        } else {
+          deckSpotifyWrap.classList.add('hidden');
+          deckSpotifyLink.classList.add('hidden');
+          deckSpotifyLink.classList.remove('inline-flex');
+        }
+      }
+    }
+
+    function resetDiscGlow() {
+      if (currentRoute !== 'home') return;
+      updateCarouselLayout(activeCarouselIndex);
+    }
+
+    window.addEventListener('resize', () => {
+      if (currentRoute === 'home') {
+        updateCarouselLayout(activeCarouselIndex);
+      }
+    });
+
+    // ==========================================
+    // 3.5 GLOBAL MOUSE PARALLAX & CAMERA TILT ENGINE
+    // ==========================================
+    (function initScreenParallaxEngine() {
+      let targetX = 0;
+      let targetY = 0;
+      let currentX = 0;
+      let currentY = 0;
+
+      window.addEventListener('mousemove', (e) => {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        targetX = (e.clientX / w - 0.5) * 2;
+        targetY = (e.clientY / h - 0.5) * 2;
+
+        document.documentElement.style.setProperty('--mx', `${e.clientX}px`);
+        document.documentElement.style.setProperty('--my', `${e.clientY}px`);
+      }, { passive: true });
+
+      window.addEventListener('mouseleave', () => {
+        targetX = 0;
+        targetY = 0;
+      });
+
+      function animateParallax() {
+        currentX += (targetX - currentX) * 0.08;
+        currentY += (targetY - currentY) * 0.08;
+
+        const root = document.documentElement;
+        root.style.setProperty('--grid-tx', `${(-currentX * 36).toFixed(2)}px`);
+        root.style.setProperty('--grid-ty', `${(-currentY * 26).toFixed(2)}px`);
+
+        if (currentRoute === 'home') {
+          const rotY = (currentX * 14).toFixed(2);
+          const rotX = (-currentY * 9.5).toFixed(2);
+          const transX = (currentX * 48).toFixed(2);
+          const transY = (currentY * 26).toFixed(2);
+
+          root.style.setProperty('--cam-ry', `${rotY}deg`);
+          root.style.setProperty('--cam-rx', `${rotX}deg`);
+          root.style.setProperty('--cam-tx', `${transX}px`);
+          root.style.setProperty('--cam-ty', `${transY}px`);
+        } else {
+          root.style.setProperty('--cam-ry', '0deg');
+          root.style.setProperty('--cam-rx', '0deg');
+          root.style.setProperty('--cam-tx', '0px');
+          root.style.setProperty('--cam-ty', '0px');
+        }
+
+        requestAnimationFrame(animateParallax);
+      }
+
+      requestAnimationFrame(animateParallax);
+    })();
+
+    // ==========================================
+    // 4. DETAIL VIEWS: TRACK PLAYER & CHAPTERS
+    // ==========================================
+    function renderTrackDetail(track) {
+      const app = document.getElementById('app-container');
+      const idx = TRACKS.findIndex(t => t.id === track.id);
+      const prevTrack = TRACKS[(idx - 1 + TRACKS.length) % TRACKS.length];
+      const nextTrack = TRACKS[(idx + 1) % TRACKS.length];
+
+      let bodyHtml = '';
+      if (track.id === 'about') bodyHtml = getAboutContent(track);
+      else if (track.id === 'cooking') bodyHtml = getCookingContent(track);
+      else if (track.id === 'photography') bodyHtml = getPhotographyContent(track);
+      else if (track.id === 'fandom') bodyHtml = getFandomContent(track);
+      else if (track.id === 'contact') bodyHtml = getContactContent(track);
+
+      app.innerHTML = `
+        <section class="max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-8 view-enter">
+          <!-- Now Playing Disc Banner -->
+          <div class="relative overflow-hidden rounded-3xl bg-white/[0.03] border border-white/10 p-6 sm:p-8 backdrop-blur-xl">
+            <div class="flex flex-col md:flex-row items-center gap-6 sm:gap-8">
+              <!-- Spinning 3D Disc -->
+              <div class="relative w-32 h-32 sm:w-40 sm:h-40 shrink-0">
+                <div class="cd-disc animate-spin-slow w-full h-full overflow-hidden" style="background: ${track.discGradient};">
+                  <div class="cd-grooves"></div>
+                  <div class="cd-holo"></div>
+                  <div class="cd-inner-ring">
+                    <div class="cd-spindle-hole"></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Track Metadata & Controls -->
+              <div class="flex-1 text-center md:text-left space-y-2.5">
+                <div class="inline-flex items-center gap-2.5">
+                  <span class="font-mono text-xs font-bold tracking-widest px-3 py-1 rounded-full border ${track.badgeClass}">
+                    NOW PLAYING · ${track.number}
+                  </span>
+                  <span class="font-mono text-xs text-slate-400">${track.duration}</span>
+                </div>
+                <h1 class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
+                  ${track.zhTitle} <span class="text-lg sm:text-2xl font-mono font-normal text-slate-400">/ ${track.enTitle}</span>
+                </h1>
+              </div>
+
+              <!-- Prev / Next Disc Controls -->
+              <div class="flex items-center gap-2.5 shrink-0">
+                <button onclick="navigateTo('${prevTrack.id}')" title="上一張光碟：${prevTrack.zhTitle}"
+                        class="px-3.5 py-2.5 rounded-2xl bg-white/5 hover:bg-white/15 border border-white/10 text-xs font-medium text-slate-200 flex items-center gap-1.5 transition">
+                  <i data-lucide="skip-back" class="w-4 h-4"></i>
+                  <span class="hidden sm:inline">${prevTrack.zhTitle}</span>
+                </button>
+                <button onclick="navigateTo('${nextTrack.id}')" title="下一張光碟：${nextTrack.zhTitle}"
+                        class="px-3.5 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-medium text-white flex items-center gap-1.5 transition">
+                  <span class="hidden sm:inline">${nextTrack.zhTitle}</span>
+                  <i data-lucide="skip-forward" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Track Detailed Content -->
+          <div id="track-body" class="space-y-8">
+            ${bodyHtml}
+          </div>
+        </section>
+      `;
+    }
+
+    // ==========================================
+    // TRACK 01: 關於我 (ABOUT ME)
+    // ==========================================
+    function getAboutContent(track) {
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start pt-2">
+          <!-- 01: Main Story (Asymmetric Wide Left) -->
+          <div class="lg:col-span-7 zine-card zine-tilt-left bg-white/[0.03] border border-white/15 hover:border-sky-400/50 rounded-3xl p-6 sm:p-8 space-y-4">
+            <div class="zine-tape"></div>
+            <div class="flex items-center gap-2 text-sky-400 font-mono text-xs uppercase tracking-wider">
+              <i data-lucide="user-check" class="w-4 h-4"></i>
+              <span>01 / PROFILE &amp; ORIGIN STORY</span>
+            </div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-white leading-snug">
+              把生活過成一張<br class="hidden sm:inline" />值得反覆播放的專輯
+            </h2>
+            <p class="text-sm sm:text-base text-slate-300 leading-relaxed">
+              我是林柏佑，是一個喜歡用視覺與生活記錄說故事的創作者。平常除了做家常中菜、西式烘焙與甜點，也會整理食譜、試作紀錄與廚具心得；拍照涵蓋街拍、風景、美食與人像，也會順手歸納器材清單、修圖工具與愛去的拍攝點。另外我也常參與偶像與團體應援文化、看演唱會、開箱收藏與設計應援物。最近正在打造一個以 3D 光碟、視差互動與酸系視覺為靈感的個人自我介紹網站，把個人檔案、料理、攝影、應援與聯絡方式串在一起。
+            </p>
+            <div class="flex flex-wrap gap-2 pt-2">
+              <span class="px-3 py-1 rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-200 text-xs font-medium -rotate-1">#K-pop</span>
+              <span class="px-3 py-1 rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-200 text-xs font-medium rotate-1">#Hip Hop</span>
+              <span class="px-3 py-1 rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-200 text-xs font-medium -rotate-2">#質感帥哥</span>
+              <span class="px-3 py-1 rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-200 text-xs font-medium rotate-2">#烹飪大師</span>
+            </div>
+          </div>
+
+          <!-- 02: Personality & MBTI (Offset Floating Right) -->
+          <div class="lg:col-span-5 lg:mt-10 zine-card zine-tilt-right bg-white/[0.04] border border-sky-400/25 hover:border-sky-400/60 rounded-3xl p-6 sm:p-8 flex flex-col justify-between space-y-5">
+            <div class="zine-tape" style="transform: translateX(-50%) rotate(4deg); left: 72%;"></div>
+            <div class="space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-sky-400 font-mono text-xs uppercase tracking-wider">02 / PERSONALITY &amp; MBTI</span>
+                <span class="px-2.5 py-0.5 rounded-full bg-sky-500/20 text-sky-300 font-mono text-xs font-bold rotate-2">ENFP-T</span>
+              </div>
+              <h3 class="text-xl font-bold text-white">個性評分表</h3>
+              <div class="space-y-2.5 pt-1 text-xs">
+                <div>
+                  <div class="flex justify-between text-slate-300 mb-1"><span>外向探索</span><span class="font-mono text-sky-300">90%</span></div>
+                  <div class="h-1.5 rounded-full bg-white/10 overflow-hidden"><div class="h-full bg-sky-400 rounded-full" style="width: 90%"></div></div>
+                </div>
+                <div>
+                  <div class="flex justify-between text-slate-300 mb-1"><span>細心程度</span><span class="font-mono text-sky-300">70%</span></div>
+                  <div class="h-1.5 rounded-full bg-white/10 overflow-hidden"><div class="h-full bg-sky-400 rounded-full" style="width: 70%"></div></div>
+                </div>
+                <div>
+                  <div class="flex justify-between text-slate-300 mb-1"><span>共情能力</span><span class="font-mono text-sky-300">90%</span></div>
+                  <div class="h-1.5 rounded-full bg-white/10 overflow-hidden"><div class="h-full bg-sky-400 rounded-full" style="width: 90%"></div></div>
+                </div>
+                <div>
+                  <div class="flex justify-between text-slate-300 mb-1"><span>熱情大方</span><span class="font-mono text-sky-300">80%</span></div>
+                  <div class="h-1.5 rounded-full bg-white/10 overflow-hidden"><div class="h-full bg-sky-400 rounded-full" style="width: 80%"></div></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="p-3.5 rounded-2xl bg-sky-500/10 border border-sky-400/20 text-xs text-slate-200 leading-relaxed -rotate-1">
+              <span class="font-bold text-sky-300 block mb-1">核心價值觀：</span>
+              「能力越大責任越大」
+            </div>
+          </div>
+
+          <!-- 03: Experience Timeline (Staggered Center-Left) -->
+          <div class="lg:col-span-8 lg:col-start-2 lg:-mt-4 zine-card zine-tilt-slight bg-white/[0.03] border border-white/15 hover:border-sky-400/50 rounded-3xl p-6 sm:p-8 space-y-6">
+            <div class="zine-tape" style="left: 22%; transform: translateX(-50%) rotate(-5deg);"></div>
+            <div class="flex items-center gap-2 text-sky-400 font-mono text-xs uppercase tracking-wider">
+              <i data-lucide="briefcase" class="w-4 h-4"></i>
+              <span>03 / EXPERIENCE &amp; EDUCATION</span>
+            </div>
+            <div class="relative pl-6 border-l border-sky-500/30 space-y-6">
+              <div class="relative">
+                <span class="w-3 h-3 rounded-full bg-sky-400 ring-4 ring-sky-400/20 absolute -left-[30px] top-1.5"></span>
+                <span class="font-mono text-xs text-sky-300">2026 - 2030</span>
+                <h4 class="text-base font-bold text-white mt-0.5">國立臺中科技大學商業設計夜間部就讀中</h4>
+              </div>
+              <div class="relative">
+                <span class="w-3 h-3 rounded-full bg-slate-500 absolute -left-[30px] top-1.5"></span>
+                <span class="font-mono text-xs text-slate-400">2023 - 2026</span>
+                <h4 class="text-base font-bold text-white mt-0.5">新民高中多媒體設計科畢業</h4>
+              </div>
+              <div class="relative">
+                <span class="w-3 h-3 rounded-full bg-slate-600 absolute -left-[30px] top-1.5"></span>
+                <span class="font-mono text-xs text-slate-400">2020 - 2023</span>
+                <h4 class="text-base font-bold text-white mt-0.5">烏日國中畢業</h4>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // ==========================================
+    // TRACK 02: 廚房實驗室：烹飪 (COOKING LAB)
+    // ==========================================
+    function getCookingContent(track) {
+      const categories = ['全部', '中式家常', '西式烘焙', '甜點'];
+      const filteredRecipes = currentRecipeFilter === '全部'
+        ? RECIPES
+        : RECIPES.filter(r => r.category === currentRecipeFilter);
+
+      const tiltClasses = ['zine-tilt-left', 'zine-tilt-right lg:mt-6', 'zine-tilt-slight', 'zine-tilt-right lg:mt-4'];
+
+      return `
+        <div class="space-y-6 pt-2">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-center gap-2 text-orange-400 font-mono text-xs uppercase tracking-wider">
+              <i data-lucide="utensils" class="w-4 h-4"></i>
+              <span>01 / SIGNATURE RECIPES</span>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              ${categories.map(cat => `
+                <button onclick="filterRecipes('${cat}')"
+                        class="px-3.5 py-1.5 rounded-full text-xs font-medium transition-all ${
+                          currentRecipeFilter === cat
+                            ? 'bg-orange-500 text-slate-950 font-bold shadow-lg shadow-orange-500/25'
+                            : 'bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10'
+                        }">
+                  ${cat}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8 items-start">
+            ${filteredRecipes.map((recipe, idx) => `
+              <div class="zine-card ${tiltClasses[idx % tiltClasses.length]} bg-white/[0.03] border border-white/15 hover:border-orange-400/50 rounded-3xl p-6 flex flex-col justify-between space-y-4">
+                <div class="zine-tape" style="left: ${idx % 2 === 0 ? '30%' : '70%'}; transform: translateX(-50%) rotate(${idx % 2 === 0 ? '-4deg' : '3deg'});"></div>
+                <div class="space-y-3">
+                  <div class="flex items-center justify-between text-xs font-mono">
+                    <span class="px-2.5 py-0.5 rounded-full bg-orange-500/15 border border-orange-400/30 text-orange-300">${recipe.category}</span>
+                    <span class="text-slate-400">${recipe.time} · ${recipe.difficulty}</span>
+                  </div>
+                  <h3 class="text-xl font-bold text-white">${recipe.title}</h3>
+                  <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">${recipe.desc}</p>
+                  ${recipe.ingredients && recipe.ingredients.length ? `
+                    <div class="p-3.5 rounded-2xl bg-black/30 border border-white/10 space-y-1.5">
+                      <div class="text-[11px] font-mono font-bold text-orange-300 uppercase tracking-wider">準備食材</div>
+                      <ul class="space-y-1 text-xs text-slate-300">
+                        ${recipe.ingredients.map(ing => `
+                          <li class="flex items-start gap-2">
+                            <span class="text-orange-400 shrink-0">•</span>
+                            <span>${ing}</span>
+                          </li>
+                        `).join('')}
+                      </ul>
+                    </div>
+                  ` : ''}
+                  <div class="pt-1 space-y-1.5">
+                    <div class="text-[11px] font-mono font-bold text-orange-300 uppercase tracking-wider">做法步驟</div>
+                    ${recipe.steps.map((step, i) => `
+                      <div class="flex items-start gap-2.5 text-xs text-slate-300">
+                        <span class="font-mono text-orange-400 font-bold shrink-0">0${i + 1}</span>
+                        <span>${step}</span>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+                <div class="flex flex-wrap gap-1.5 pt-2 border-t border-white/10">
+                  ${recipe.tags.map(tag => `
+                    <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-white/5 text-slate-400">#${tag}</span>
+                  `).join('')}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function filterRecipes(cat) {
+      currentRecipeFilter = cat;
+      const track = TRACKS.find(t => t.id === 'cooking');
+      document.getElementById('track-body').innerHTML = getCookingContent(track);
+      lucide.createIcons();
+    }
+
+    // ==========================================
+    // TRACK 03: 光影捕手：攝影 (PHOTOGRAPHY)
+    // ==========================================
+    function getPhotographyContent(track) {
+      const categories = ['全部', '街拍', '風景', '美食紀錄', '人像'];
+      const filteredPhotos = currentPhotoFilter === '全部'
+        ? PHOTOS
+        : PHOTOS.filter(p => p.category === currentPhotoFilter);
+
+      const photoTilts = ['zine-tilt-left', 'zine-tilt-right lg:mt-6', 'zine-tilt-slight lg:-mt-2', 'zine-tilt-right', 'zine-tilt-left lg:mt-5', 'zine-tilt-slight'];
+
+      return `
+        <div class="space-y-6 pt-2">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-center gap-2 text-purple-400 font-mono text-xs uppercase tracking-wider">
+              <i data-lucide="image" class="w-4 h-4"></i>
+              <span>01 / PHOTO PORTFOLIO</span>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              ${categories.map(cat => `
+                <button onclick="filterPhotos('${cat}')"
+                        class="px-3.5 py-1.5 rounded-full text-xs font-medium transition-all ${
+                          currentPhotoFilter === cat
+                            ? 'bg-purple-500 text-white font-bold shadow-lg shadow-purple-500/25'
+                            : 'bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10'
+                        }">
+                  ${cat}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-7 items-start">
+            ${filteredPhotos.map((photo, idx) => `
+              <div onclick="openPhotoModal('${photo.id}')"
+                   class="zine-card ${photoTilts[idx % photoTilts.length]} group cursor-pointer rounded-3xl overflow-visible bg-white/[0.03] border border-white/15 hover:border-purple-400/50">
+                <div class="zine-tape" style="z-index: 20; left: ${idx % 2 === 0 ? '45%' : '58%'}; transform: translateX(-50%) rotate(${idx % 2 === 0 ? '-3deg' : '4deg'});"></div>
+                <div class="rounded-3xl overflow-hidden">
+                  <div class="h-52 w-full relative overflow-hidden flex items-end p-4" style="background: ${photo.gradient};">
+                    ${photo.image ? `<img src="${photo.image}" alt="${photo.title}" class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" onerror="this.style.display='none'" />` : ''}
+                    <div class="absolute inset-0 bg-black/20 group-hover:bg-black/0 transition-colors"></div>
+                    <button type="button"
+                            onclick="event.stopPropagation(); openEditPhotoModal('${photo.id}')"
+                            title="編輯照片"
+                            class="relative z-10 ml-auto mb-auto px-2.5 py-1 rounded-full bg-black/55 hover:bg-purple-500 backdrop-blur-md text-[11px] font-medium text-white border border-white/20 flex items-center gap-1 transition">
+                      <i data-lucide="pencil" class="w-3 h-3"></i>
+                      <span>編輯</span>
+                    </button>
+                    <span class="absolute bottom-4 left-4 z-10 px-2.5 py-0.5 rounded-full bg-black/55 backdrop-blur-md text-[11px] font-mono text-purple-200 border border-white/15">
+                      ${photo.category}
+                    </span>
+                  </div>
+                  <div class="p-4 space-y-1.5">
+                    <h3 class="font-bold text-white group-hover:text-purple-300 transition-colors">${photo.title}</h3>
+                    <div class="flex items-center justify-between text-[11px] font-mono text-slate-400">
+                      <span>${photo.location}</span>
+                      <span>點擊檢視</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function filterPhotos(cat) {
+      currentPhotoFilter = cat;
+      const track = TRACKS.find(t => t.id === 'photography');
+      document.getElementById('track-body').innerHTML = getPhotographyContent(track);
+      lucide.createIcons();
+    }
+
+    function openPhotoModal(photoId) {
+      const photo = PHOTOS.find(p => p.id === photoId);
+      if (!photo) return;
+      currentViewingPhotoId = photoId;
+      const previewEl = document.getElementById('modal-photo-preview');
+      previewEl.style.background = photo.image ? `url('${photo.image}') center/cover no-repeat, ${photo.gradient}` : photo.gradient;
+      document.getElementById('modal-photo-cat').textContent = `${photo.category} · ${photo.location}`;
+      document.getElementById('modal-photo-title').textContent = photo.title;
+      document.getElementById('modal-photo-desc').textContent = photo.desc;
+      document.getElementById('modal-photo-exif').textContent = photo.exif;
+      const modal = document.getElementById('photo-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closePhotoModal() {
+      const modal = document.getElementById('photo-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function openEditPhotoModal(photoId) {
+      const photo = PHOTOS.find(p => p.id === photoId);
+      if (!photo) return;
+      closePhotoModal();
+
+      document.getElementById('edit-photo-id').value = photo.id;
+      document.getElementById('edit-photo-title').value = photo.title || '';
+      document.getElementById('edit-photo-cat').value = photo.category || '街拍';
+      document.getElementById('edit-photo-location').value = photo.location || '';
+      document.getElementById('edit-photo-exif').value = photo.exif || '';
+      document.getElementById('edit-photo-desc').value = photo.desc || '';
+      document.getElementById('edit-photo-url').value = photo.image || '';
+      document.getElementById('edit-photo-file').value = '';
+
+      const thumb = document.getElementById('edit-photo-thumb');
+      thumb.style.backgroundImage = photo.image ? `url('${photo.image}'), ${photo.gradient}` : photo.gradient;
+
+      const modal = document.getElementById('photo-edit-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeEditPhotoModal() {
+      const modal = document.getElementById('photo-edit-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function updateEditThumbPreview(url) {
+      const id = document.getElementById('edit-photo-id').value;
+      const photo = PHOTOS.find(p => p.id === id);
+      const thumb = document.getElementById('edit-photo-thumb');
+      const fallback = photo ? photo.gradient : '#1e293b';
+      thumb.style.backgroundImage = url ? `url('${url}'), ${fallback}` : fallback;
+    }
+
+    function handlePhotoFileSelect(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const dataUrl = e.target.result;
+        document.getElementById('edit-photo-url').value = dataUrl;
+        updateEditThumbPreview(dataUrl);
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function saveEditedPhoto(event) {
+      event.preventDefault();
+      const id = document.getElementById('edit-photo-id').value;
+      const photo = PHOTOS.find(p => p.id === id);
+      if (!photo) return;
+
+      photo.title = document.getElementById('edit-photo-title').value.trim();
+      photo.category = document.getElementById('edit-photo-cat').value;
+      photo.location = document.getElementById('edit-photo-location').value.trim();
+      photo.exif = document.getElementById('edit-photo-exif').value.trim();
+      photo.desc = document.getElementById('edit-photo-desc').value.trim();
+      photo.image = document.getElementById('edit-photo-url').value.trim();
+
+      try {
+        localStorage.setItem('you_archive_photos', JSON.stringify(PHOTOS));
+      } catch (e) {
+        showToast('照片已更新（檔案較大，僅限本次瀏覽有效）');
+        closeEditPhotoModal();
+        const track = TRACKS.find(t => t.id === 'photography');
+        document.getElementById('track-body').innerHTML = getPhotographyContent(track);
+        lucide.createIcons();
+        return;
+      }
+
+      closeEditPhotoModal();
+      const track = TRACKS.find(t => t.id === 'photography');
+      document.getElementById('track-body').innerHTML = getPhotographyContent(track);
+      lucide.createIcons();
+      showToast('照片已成功儲存！');
+    }
+
+    // ==========================================
+    // TRACK 04: 應援日常：追星 (FANDOM / STANNING)
+    // ==========================================
+    function getFandomContent(track) {
+      return `
+        <div class="space-y-8 pt-2">
+          <!-- Group 1: BABYMONSTER -->
+          <div class="zine-card zine-tilt-left bg-gradient-to-br from-pink-500/15 via-purple-500/10 to-white/[0.02] border border-pink-400/25 hover:border-pink-400/55 rounded-3xl p-6 sm:p-8">
+            <div class="zine-tape" style="left: 18%; transform: translateX(-50%) rotate(-4deg);"></div>
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+              <div class="space-y-4 flex-1 max-w-2xl">
+                <div class="inline-flex items-center gap-2 text-pink-300 font-mono text-xs uppercase tracking-wider">
+                  <i data-lucide="heart" class="w-4 h-4 fill-current"></i>
+                  <span>01 / ULTIMATE BIAS &amp; GROUP WALL</span>
+                </div>
+                <h2 class="text-2xl sm:text-3xl font-extrabold text-white">
+                  BABYMONSTER · 寶怪 <span class="text-sm font-mono font-normal text-pink-300">(Since 2025)</span>
+                </h2>
+                <p class="text-sm text-slate-300 leading-relaxed">
+                  入坑契機是 2025 年末的《WE GO UP》專輯，被她們極具爆發力的現場全開麥實力、強烈的 Hip-Hop 舞台魅力與反差感十足的隊內氛圍瞬間圈粉！從爆發力滿點的高音到帥氣俐落的 Rap 段落，每一次回歸都能帶來驚喜，是生活裡最熱血的能量補給站！
+                </p>
+                <div class="flex flex-wrap items-center gap-3 pt-1">
+                  <span class="text-xs font-mono text-slate-400">應援色系：</span>
+                  <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-500/20 border border-red-400/40 text-xs text-red-200">
+                    <span class="w-2.5 h-2.5 rounded-full bg-[#ef4444]"></span> 熾熱紅 #EF4444
+                  </span>
+                  <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-500/20 border border-slate-400/40 text-xs text-slate-200">
+                    <span class="w-2.5 h-2.5 rounded-full bg-[#18181b] border border-white/40"></span> 曜石黑 #18181B
+                  </span>
+                </div>
+
+                <div class="bg-black/40 border border-white/10 rounded-2xl p-4 sm:max-w-sm space-y-3">
+                  <div class="text-xs font-mono text-pink-300 flex items-center justify-between">
+                    <span>TOP 3 入坑推薦神曲</span>
+                    <span id="bm-player-status" class="text-[10px] text-slate-400">點擊歌曲播放 30 秒試聽</span>
+                  </div>
+                  <div class="space-y-2 text-xs">
+                    <button type="button" onclick="toggleFandomTrack('bm-1')" id="track-btn-bm-1"
+                            class="w-full flex items-center justify-between p-2.5 rounded-xl bg-white/5 hover:bg-pink-500/20 border border-transparent hover:border-pink-400/30 transition-all text-left group">
+                      <div class="flex items-center gap-2.5">
+                        <span id="track-icon-bm-1" class="w-6 h-6 rounded-full bg-pink-500/20 text-pink-300 flex items-center justify-center shrink-0 group-hover:bg-pink-500 group-hover:text-white transition">
+                          <i data-lucide="play" class="w-3 h-3 fill-current ml-0.5"></i>
+                        </span>
+                        <span class="text-white font-medium">01. SUPA DUPA LUV</span>
+                      </div>
+                      <span id="track-time-bm-1" class="font-mono text-slate-400">03:12</span>
+                    </button>
+                    <button type="button" onclick="toggleFandomTrack('bm-2')" id="track-btn-bm-2"
+                            class="w-full flex items-center justify-between p-2.5 rounded-xl bg-white/5 hover:bg-pink-500/20 border border-transparent hover:border-pink-400/30 transition-all text-left group">
+                      <div class="flex items-center gap-2.5">
+                        <span id="track-icon-bm-2" class="w-6 h-6 rounded-full bg-pink-500/20 text-pink-300 flex items-center justify-center shrink-0 group-hover:bg-pink-500 group-hover:text-white transition">
+                          <i data-lucide="play" class="w-3 h-3 fill-current ml-0.5"></i>
+                        </span>
+                        <span class="text-white font-medium">02. MOON</span>
+                      </div>
+                      <span id="track-time-bm-2" class="font-mono text-slate-400">03:35</span>
+                    </button>
+                    <button type="button" onclick="toggleFandomTrack('bm-3')" id="track-btn-bm-3"
+                            class="w-full flex items-center justify-between p-2.5 rounded-xl bg-white/5 hover:bg-pink-500/20 border border-transparent hover:border-pink-400/30 transition-all text-left group">
+                      <div class="flex items-center gap-2.5">
+                        <span id="track-icon-bm-3" class="w-6 h-6 rounded-full bg-pink-500/20 text-pink-300 flex items-center justify-center shrink-0 group-hover:bg-pink-500 group-hover:text-white transition">
+                          <i data-lucide="play" class="w-3 h-3 fill-current ml-0.5"></i>
+                        </span>
+                        <span class="text-white font-medium">03. PSYCHO</span>
+                      </div>
+                      <span id="track-time-bm-3" class="font-mono text-slate-400">03:24</span>
+                    </button>
+                  </div>
+                  <!-- Interactive Mini Progress Bar (Spotify Style) -->
+                  <div id="bm-progress-wrap" class="hidden pt-1 space-y-1.5">
+                    <div class="h-1 w-full rounded-full bg-white/15 overflow-hidden">
+                      <div id="bm-progress-bar" class="h-full bg-[#1DB954] rounded-full transition-all duration-1000 linear" style="width: 0%"></div>
+                    </div>
+                    <div class="flex justify-between text-[10px] font-mono text-slate-300">
+                      <span id="bm-now-playing-label" class="truncate pr-2">♪ PLAYING PREVIEW...</span>
+                      <span id="bm-elapsed-label" class="shrink-0 text-[#1DB954]">00:00 / 00:30</span>
+                    </div>
+                  </div>
+                  <!-- Spotify 30s Embed Player Container -->
+                  <div id="bm-spotify-embed-wrap" class="hidden pt-2 space-y-2">
+                    <div id="bm-spotify-embed" class="rounded-xl overflow-hidden bg-black/50 border border-pink-400/20"></div>
+                    <a id="bm-spotify-external-link" href="#" target="_blank" rel="noopener noreferrer"
+                       class="flex items-center justify-center gap-1.5 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-[11px] font-medium text-emerald-300 transition">
+                      <span>在 Spotify 開啟完整歌曲</span>
+                      <i data-lucide="external-link" class="w-3 h-3"></i>
+                    </a>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Right: Interactive 3D ASA Plush Doll -->
+              <div class="w-full lg:w-[340px] shrink-0 bg-black/35 border border-pink-400/30 rounded-3xl p-4 flex flex-col items-center space-y-3 shadow-xl">
+                <div class="w-full flex items-center justify-between px-1">
+                  <span class="text-[11px] font-mono text-pink-300 uppercase tracking-wider">3D DOLL · ASA EDITION</span>
+                  <span class="text-[10px] font-mono text-slate-400">可拖曳旋轉</span>
+                </div>
+                <div id="asa-doll-3d-container" class="w-full h-60 rounded-2xl overflow-hidden cursor-grab active:cursor-grabbing relative"
+                     style="background: radial-gradient(circle at 50% 45%, rgba(244, 114, 182, 0.22), rgba(15, 23, 42, 0.78));">
+                </div>
+                <div class="text-center space-y-1.5 px-1">
+                  <h3 class="text-sm font-bold text-white">ASA 專屬兔耳娃專</h3>
+                  <p class="text-xs text-slate-300 leading-relaxed">
+                    這個是我最喜歡的成員 <span class="text-pink-300 font-bold">ASA</span> 的娃專！軟綿綿的淺粉色絨毛搭配微彎兔耳，臉上是標誌性的黑色「✕」眼與「♥」眼及粉嫩腮紅，把 ASA 酷甜反差又超級軟萌的獨特魅力完美呈現！
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Group 2: Hearts2Hearts -->
+          <div class="zine-card zine-tilt-right lg:ml-6 bg-gradient-to-br from-sky-500/15 via-pink-500/10 to-white/[0.02] border border-sky-400/25 hover:border-sky-400/55 rounded-3xl p-6 sm:p-8">
+            <div class="zine-tape" style="left: 78%; transform: translateX(-50%) rotate(4deg);"></div>
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+              <div class="space-y-4 flex-1 max-w-2xl">
+                <div class="inline-flex items-center gap-2 text-sky-300 font-mono text-xs uppercase tracking-wider">
+                  <i data-lucide="sparkles" class="w-4 h-4"></i>
+                  <span>01-2 / ULTIMATE BIAS &amp; GROUP WALL</span>
+                </div>
+                <h2 class="text-2xl sm:text-3xl font-extrabold text-white">
+                  Hearts2Hearts · H2H <span class="text-sm font-mono font-normal text-sky-300">(Since 2025)</span>
+                </h2>
+                <p class="text-sm text-slate-300 leading-relaxed">
+                  入坑契機是新單曲《RUDE》，被她們獨樹一格的酷甜態度、洗腦又極具層次的編曲以及充滿辨識度的清爽嗓音瞬間吸引！從舞台上的自信眼神到充滿現代感的視覺美學，每一次回歸都展現出令人驚豔的音樂張力，是日常耳機裡最不可或缺的心動歌單！
+                </p>
+                <div class="flex flex-wrap items-center gap-3 pt-1">
+                  <span class="text-xs font-mono text-slate-400">應援色系：</span>
+                  <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-500/20 border border-sky-400/40 text-xs text-sky-200">
+                    <span class="w-2.5 h-2.5 rounded-full bg-[#38bdf8]"></span> 心動晴空藍 #38BDF8
+                  </span>
+                  <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-pink-500/20 border border-pink-400/40 text-xs text-pink-200">
+                    <span class="w-2.5 h-2.5 rounded-full bg-[#f472b6]"></span> 珍珠粉 #F472B6
+                  </span>
+                </div>
+
+                <div class="bg-black/40 border border-white/10 rounded-2xl p-4 sm:max-w-sm space-y-3">
+                  <div class="text-xs font-mono text-sky-300 flex items-center justify-between">
+                    <span>TOP 3 入坑推薦神曲</span>
+                    <span id="h2h-player-status" class="text-[10px] text-slate-400">點擊歌曲播放 30 秒試聽</span>
+                  </div>
+                  <div class="space-y-2 text-xs">
+                    <button type="button" onclick="toggleFandomTrack('h2h-1')" id="track-btn-h2h-1"
+                            class="w-full flex items-center justify-between p-2.5 rounded-xl bg-white/5 hover:bg-sky-500/20 border border-transparent hover:border-sky-400/30 transition-all text-left group">
+                      <div class="flex items-center gap-2.5">
+                        <span id="track-icon-h2h-1" class="w-6 h-6 rounded-full bg-sky-500/20 text-sky-300 flex items-center justify-center shrink-0 group-hover:bg-sky-500 group-hover:text-white transition">
+                          <i data-lucide="play" class="w-3 h-3 fill-current ml-0.5"></i>
+                        </span>
+                        <span class="text-white font-medium">01. RUDE</span>
+                      </div>
+                      <span id="track-time-h2h-1" class="font-mono text-slate-400">03:08</span>
+                    </button>
+                    <button type="button" onclick="toggleFandomTrack('h2h-2')" id="track-btn-h2h-2"
+                            class="w-full flex items-center justify-between p-2.5 rounded-xl bg-white/5 hover:bg-sky-500/20 border border-transparent hover:border-sky-400/30 transition-all text-left group">
+                      <div class="flex items-center gap-2.5">
+                        <span id="track-icon-h2h-2" class="w-6 h-6 rounded-full bg-sky-500/20 text-sky-300 flex items-center justify-center shrink-0 group-hover:bg-sky-500 group-hover:text-white transition">
+                          <i data-lucide="play" class="w-3 h-3 fill-current ml-0.5"></i>
+                        </span>
+                        <span class="text-white font-medium">02. ICONIC HEART</span>
+                      </div>
+                      <span id="track-time-h2h-2" class="font-mono text-slate-400">03:16</span>
+                    </button>
+                    <button type="button" onclick="toggleFandomTrack('h2h-3')" id="track-btn-h2h-3"
+                            class="w-full flex items-center justify-between p-2.5 rounded-xl bg-white/5 hover:bg-sky-500/20 border border-transparent hover:border-sky-400/30 transition-all text-left group">
+                      <div class="flex items-center gap-2.5">
+                        <span id="track-icon-h2h-3" class="w-6 h-6 rounded-full bg-sky-500/20 text-sky-300 flex items-center justify-center shrink-0 group-hover:bg-sky-500 group-hover:text-white transition">
+                          <i data-lucide="play" class="w-3 h-3 fill-current ml-0.5"></i>
+                        </span>
+                        <span class="text-white font-medium">03. MOONRIDE</span>
+                      </div>
+                      <span id="track-time-h2h-3" class="font-mono text-slate-400">03:29</span>
+                    </button>
+                  </div>
+                  <!-- Interactive Mini Progress Bar (Spotify Style) -->
+                  <div id="h2h-progress-wrap" class="hidden pt-1 space-y-1.5">
+                    <div class="h-1 w-full rounded-full bg-white/15 overflow-hidden">
+                      <div id="h2h-progress-bar" class="h-full bg-[#1DB954] rounded-full transition-all duration-1000 linear" style="width: 0%"></div>
+                    </div>
+                    <div class="flex justify-between text-[10px] font-mono text-slate-300">
+                      <span id="h2h-now-playing-label" class="truncate pr-2">♪ PLAYING PREVIEW...</span>
+                      <span id="h2h-elapsed-label" class="shrink-0 text-[#1DB954]">00:00 / 00:30</span>
+                    </div>
+                  </div>
+                  <!-- Spotify 30s Embed Player Container -->
+                  <div id="h2h-spotify-embed-wrap" class="hidden pt-2 space-y-2">
+                    <div id="h2h-spotify-embed" class="rounded-xl overflow-hidden bg-black/50 border border-sky-400/20"></div>
+                    <a id="h2h-spotify-external-link" href="#" target="_blank" rel="noopener noreferrer"
+                       class="flex items-center justify-center gap-1.5 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-[11px] font-medium text-emerald-300 transition">
+                      <span>在 Spotify 開啟完整歌曲</span>
+                      <i data-lucide="external-link" class="w-3 h-3"></i>
+                    </a>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Right: Interactive 3D Jiwoo Plush Doll -->
+              <div class="w-full lg:w-[340px] shrink-0 bg-black/35 border border-sky-400/30 rounded-3xl p-4 flex flex-col items-center space-y-3 shadow-xl">
+                <div class="w-full flex items-center justify-between px-1">
+                  <span class="text-[11px] font-mono text-sky-300 uppercase tracking-wider">3D DOLL · JIWOO EDITION</span>
+                  <span class="text-[10px] font-mono text-slate-400">可拖曳旋轉</span>
+                </div>
+                <div id="jiwoo-doll-3d-container" class="w-full h-60 rounded-2xl overflow-hidden cursor-grab active:cursor-grabbing relative"
+                     style="background: radial-gradient(circle at 50% 45%, rgba(56, 189, 248, 0.22), rgba(15, 23, 42, 0.78));">
+                </div>
+                <div class="text-center space-y-1.5 px-1">
+                  <h3 class="text-sm font-bold text-white">Jiwoo 專屬檸檬小獸娃專</h3>
+                  <p class="text-xs text-slate-300 leading-relaxed">
+                    這個是我最喜歡的成員 <span class="text-sky-300 font-bold">Jiwoo</span> 的娃專！圓滾滾的雪白絨毛身形搭配寶寶藍小圓耳、細長藍鬍鬚與蓬鬆藍尾巴，懷裡還緊緊抱著一顆鵝黃色小檸檬，棕色小眼神加上眼下標誌性的可愛淚痣，把 Jiwoo 清爽軟萌又帶點傲嬌的獨特魅力完美呈現！
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Group 3: IVE -->
+          <div class="zine-card zine-tilt-slight lg:mr-6 bg-gradient-to-br from-rose-500/15 via-violet-500/10 to-white/[0.02] border border-rose-400/25 hover:border-rose-400/55 rounded-3xl p-6 sm:p-8">
+            <div class="zine-tape" style="left: 42%; transform: translateX(-50%) rotate(-2deg);"></div>
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+              <div class="space-y-4 flex-1 max-w-2xl">
+                <div class="inline-flex items-center gap-2 text-rose-300 font-mono text-xs uppercase tracking-wider">
+                  <i data-lucide="crown" class="w-4 h-4"></i>
+                  <span>01-3 / ULTIMATE BIAS &amp; GROUP WALL</span>
+                </div>
+                <h2 class="text-2xl sm:text-3xl font-extrabold text-white">
+                  IVE · DIVE <span class="text-sm font-mono font-normal text-rose-300">(Since 2026)</span>
+                </h2>
+                <p class="text-sm text-slate-300 leading-relaxed">
+                  入坑契機是 2026 MAMA 舞台上的震撼表演，被她們強大的女王氣場、極具張力的現場演繹與華麗俐落的舞台設計深深吸引！從霸氣滿點的團體主打到展現個人獨特魅力的 Solo 舞台，每一秒都讓人移不開視線，成為日常歌單裡最閃耀的存在！
+                </p>
+                <div class="flex flex-wrap items-center gap-3 pt-1">
+                  <span class="text-xs font-mono text-slate-400">應援色系：</span>
+                  <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-500/20 border border-rose-400/40 text-xs text-rose-200">
+                    <span class="w-2.5 h-2.5 rounded-full bg-[#fb7185]"></span> 絲絨玫瑰粉 #FB7185
+                  </span>
+                  <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-violet-500/20 border border-violet-400/40 text-xs text-violet-200">
+                    <span class="w-2.5 h-2.5 rounded-full bg-[#a78bfa]"></span> 皇室紫羅蘭 #A78BFA
+                  </span>
+                </div>
+
+                <div class="bg-black/40 border border-white/10 rounded-2xl p-4 sm:max-w-sm space-y-3">
+                  <div class="text-xs font-mono text-rose-300 flex items-center justify-between">
+                    <span>TOP 3 入坑推薦神曲</span>
+                    <span id="ive-player-status" class="text-[10px] text-slate-400">點擊歌曲播放 30 秒試聽</span>
+                  </div>
+                  <div class="space-y-2 text-xs">
+                    <button type="button" onclick="toggleFandomTrack('ive-1')" id="track-btn-ive-1"
+                            class="w-full flex items-center justify-between p-2.5 rounded-xl bg-white/5 hover:bg-rose-500/20 border border-transparent hover:border-rose-400/30 transition-all text-left group">
+                      <div class="flex items-center gap-2.5">
+                        <span id="track-icon-ive-1" class="w-6 h-6 rounded-full bg-rose-500/20 text-rose-300 flex items-center justify-center shrink-0 group-hover:bg-rose-500 group-hover:text-white transition">
+                          <i data-lucide="play" class="w-3 h-3 fill-current ml-0.5"></i>
+                        </span>
+                        <span class="text-white font-medium">01. SNAKESKIN</span>
+                      </div>
+                      <span id="track-time-ive-1" class="font-mono text-slate-400">03:14</span>
+                    </button>
+                    <button type="button" onclick="toggleFandomTrack('ive-2')" id="track-btn-ive-2"
+                            class="w-full flex items-center justify-between p-2.5 rounded-xl bg-white/5 hover:bg-rose-500/20 border border-transparent hover:border-rose-400/30 transition-all text-left group">
+                      <div class="flex items-center gap-2.5">
+                        <span id="track-icon-ive-2" class="w-6 h-6 rounded-full bg-rose-500/20 text-rose-300 flex items-center justify-center shrink-0 group-hover:bg-rose-500 group-hover:text-white transition">
+                          <i data-lucide="play" class="w-3 h-3 fill-current ml-0.5"></i>
+                        </span>
+                        <span class="text-white font-medium">02. BANG BANG</span>
+                      </div>
+                      <span id="track-time-ive-2" class="font-mono text-slate-400">02:58</span>
+                    </button>
+                    <button type="button" onclick="toggleFandomTrack('ive-3')" id="track-btn-ive-3"
+                            class="w-full flex items-center justify-between p-2.5 rounded-xl bg-white/5 hover:bg-rose-500/20 border border-transparent hover:border-rose-400/30 transition-all text-left group">
+                      <div class="flex items-center gap-2.5">
+                        <span id="track-icon-ive-3" class="w-6 h-6 rounded-full bg-rose-500/20 text-rose-300 flex items-center justify-center shrink-0 group-hover:bg-rose-500 group-hover:text-white transition">
+                          <i data-lucide="play" class="w-3 h-3 fill-current ml-0.5"></i>
+                        </span>
+                        <span class="text-white font-medium">03. IN YOUR HEART (REI SOLO)</span>
+                      </div>
+                      <span id="track-time-ive-3" class="font-mono text-slate-400">03:21</span>
+                    </button>
+                  </div>
+                  <!-- Interactive Mini Progress Bar (Spotify Style) -->
+                  <div id="ive-progress-wrap" class="hidden pt-1 space-y-1.5">
+                    <div class="h-1 w-full rounded-full bg-white/15 overflow-hidden">
+                      <div id="ive-progress-bar" class="h-full bg-[#1DB954] rounded-full transition-all duration-1000 linear" style="width: 0%"></div>
+                    </div>
+                    <div class="flex justify-between text-[10px] font-mono text-slate-300">
+                      <span id="ive-now-playing-label" class="truncate pr-2">♪ PLAYING PREVIEW...</span>
+                      <span id="ive-elapsed-label" class="shrink-0 text-[#1DB954]">00:00 / 00:30</span>
+                    </div>
+                  </div>
+                  <!-- Spotify 30s Embed Player Container -->
+                  <div id="ive-spotify-embed-wrap" class="hidden pt-2 space-y-2">
+                    <div id="ive-spotify-embed" class="rounded-xl overflow-hidden bg-black/50 border border-rose-400/20"></div>
+                    <a id="ive-spotify-external-link" href="#" target="_blank" rel="noopener noreferrer"
+                       class="flex items-center justify-center gap-1.5 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-[11px] font-medium text-emerald-300 transition">
+                      <span>在 Spotify 開啟完整歌曲</span>
+                      <i data-lucide="external-link" class="w-3 h-3"></i>
+                    </a>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Right: Interactive 3D REI Plush Doll -->
+              <div class="w-full lg:w-[340px] shrink-0 bg-black/35 border border-rose-400/30 rounded-3xl p-4 flex flex-col items-center space-y-3 shadow-xl">
+                <div class="w-full flex items-center justify-between px-1">
+                  <span class="text-[11px] font-mono text-rose-300 uppercase tracking-wider">3D DOLL · REI EDITION</span>
+                  <span class="text-[10px] font-mono text-slate-400">可拖曳旋轉</span>
+                </div>
+                <div id="rei-doll-3d-container" class="w-full h-60 rounded-2xl overflow-hidden cursor-grab active:cursor-grabbing relative"
+                     style="background: radial-gradient(circle at 50% 45%, rgba(251, 113, 133, 0.22), rgba(15, 23, 42, 0.78));">
+                </div>
+                <div class="text-center space-y-1.5 px-1">
+                  <h3 class="text-sm font-bold text-white">REI 專屬黃色小鴨娃專</h3>
+                  <p class="text-xs text-slate-300 leading-relaxed">
+                    這個是我最喜歡的成員 <span class="text-rose-300 font-bold">REI</span> 的娃專！軟萌的奶油鵝黃色臉龐搭配可愛的紫色蝴蝶結髮飾與立體小垂耳，水汪汪的閃亮大眼、橘粉色嘟嘟鴨嘴，還有臉頰旁標誌性的黑色小痣，把 REI 古靈精怪又甜美療癒的獨特魅力完美呈現！
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // ==========================================
+    // 4.4 INTERACTIVE FANDOM SPOTIFY 30S PLAYER
+    // ==========================================
+    const FANDOM_TRACK_DATA = {
+      'bm-1': {
+        group: 'bm',
+        title: 'BABYMONSTER - SUPA DUPA LUV',
+        durationSec: 30,
+        durationStr: '03:12',
+        spotifyId: '5S0QxfYABBoLI4sMk2aCa2',
+        spotifyUrl: 'https://open.spotify.com/track/5S0QxfYABBoLI4sMk2aCa2?si=SJcex_sWS9C_x0z49yNuxg&utm_source=copy-link&rowId=a56bb870ad464b7d'
+      },
+      'bm-2': {
+        group: 'bm',
+        title: 'BABYMONSTER - MOON',
+        durationSec: 30,
+        durationStr: '03:35',
+        spotifyId: '4ni36cZOQZldZGpHyLHFqX',
+        spotifyUrl: 'https://open.spotify.com/track/4ni36cZOQZldZGpHyLHFqX?si=-wGzys9oQ8SH1j58eZYOIA&utm_source=copy-link&rowId=ef235d60bd9626ce'
+      },
+      'bm-3': {
+        group: 'bm',
+        title: 'BABYMONSTER - PSYCHO',
+        durationSec: 30,
+        durationStr: '03:24',
+        spotifyId: '7jp2VW62Yt2bDOaRas3hR6',
+        spotifyUrl: 'https://open.spotify.com/track/7jp2VW62Yt2bDOaRas3hR6?si=W_Q0kdL6S4CF9-XecZUt9Q&utm_source=copy-link&rowId=4a66f22e218f4007'
+      },
+      'h2h-1': {
+        group: 'h2h',
+        title: 'Hearts2Hearts - RUDE',
+        durationSec: 30,
+        durationStr: '03:08',
+        spotifyId: '0McXhfrJACeGBrmj9A9u02',
+        spotifyUrl: 'https://open.spotify.com/track/0McXhfrJACeGBrmj9A9u02?si=9yMp4sbmSiG-yPV0OPZMMw&utm_source=copy-link&rowId=7b6f2f245aef4f25'
+      },
+      'h2h-2': {
+        group: 'h2h',
+        title: 'Hearts2Hearts - ICONIC HEART',
+        durationSec: 30,
+        durationStr: '03:16',
+        spotifyId: '1OLAjffdDJibTrUGAwApVk',
+        spotifyUrl: 'https://open.spotify.com/track/1OLAjffdDJibTrUGAwApVk?si=3AWgPLELR0-0thrc2Pz8pg&utm_source=copy-link&rowId=0b3e5da1b46ba5f0'
+      },
+      'h2h-3': {
+        group: 'h2h',
+        title: 'Hearts2Hearts - MOONRIDE',
+        durationSec: 30,
+        durationStr: '03:29',
+        spotifyId: '318Irz9qyCcwS0teqsaNcg',
+        spotifyUrl: 'https://open.spotify.com/track/318Irz9qyCcwS0teqsaNcg?si=KcPeMWpOTUe1F34_pmLMRQ&utm_source=copy-link&rowId=2f18acb40c21754a'
+      },
+      'ive-1': {
+        group: 'ive',
+        title: 'IVE - SNAKESKIN',
+        durationSec: 30,
+        durationStr: '03:14',
+        spotifyId: '59nquU67wTyjITfAoxM1Oj',
+        spotifyUrl: 'https://open.spotify.com/track/59nquU67wTyjITfAoxM1Oj?si=5rJq-bptROOEg0eUlFsYNQ&utm_source=copy-link&rowId=e232f89ffe408059'
+      },
+      'ive-2': {
+        group: 'ive',
+        title: 'IVE - BANG BANG',
+        durationSec: 30,
+        durationStr: '02:58',
+        spotifyId: '5jh0xRA7huSeMxCPAmyCav',
+        spotifyUrl: 'https://open.spotify.com/track/5jh0xRA7huSeMxCPAmyCav?si=hzFoY2_sShmpPnxeQPz5jw&utm_source=copy-link&rowId=23ca49de4d0b14ac'
+      },
+      'ive-3': {
+        group: 'ive',
+        title: 'IVE - IN YOUR HEART (REI SOLO)',
+        durationSec: 30,
+        durationStr: '03:21',
+        spotifyId: '5vM0ZUaQnkqurL7xP88kyC',
+        spotifyUrl: 'https://open.spotify.com/track/5vM0ZUaQnkqurL7xP88kyC?si=PJpmwOPTT8CHKQtRbnBIHw&utm_source=copy-link&rowId=7a22d48b8786d6c8'
+      }
+    };
+
+    let activeFandomTrackId = null;
+    let fandomProgressTimer = null;
+    let fandomElapsedSec = 0;
+
+    function stopFandomTrack() {
+      if (fandomProgressTimer) {
+        clearInterval(fandomProgressTimer);
+        fandomProgressTimer = null;
+      }
+
+      // Reset UI states for all groups
+      Object.keys(FANDOM_TRACK_DATA).forEach(id => {
+        const g = FANDOM_TRACK_DATA[id].group;
+        const accent = g === 'ive' ? 'rose' : (g === 'h2h' ? 'sky' : 'pink');
+        const btn = document.getElementById(`track-btn-${id}`);
+        const icon = document.getElementById(`track-icon-${id}`);
+        const timeEl = document.getElementById(`track-time-${id}`);
+        if (btn) {
+          btn.classList.remove(`bg-${accent}-500/25`, `border-${accent}-400/50`, 'shadow-lg', `shadow-${accent}-500/10`);
+          btn.classList.add('bg-white/5', 'border-transparent');
+        }
+        if (icon) {
+          icon.classList.remove(`bg-${accent}-500`, 'text-white');
+          icon.classList.add(`bg-${accent}-500/20`, `text-${accent}-300`);
+          icon.innerHTML = `<i data-lucide="play" class="w-3 h-3 fill-current ml-0.5"></i>`;
+        }
+        if (timeEl) {
+          timeEl.textContent = FANDOM_TRACK_DATA[id].durationStr;
+          timeEl.classList.remove(`text-${accent}-300`, 'font-bold');
+        }
+      });
+
+      ['bm', 'h2h', 'ive'].forEach(g => {
+        const statusEl = document.getElementById(`${g}-player-status`);
+        const progressWrap = document.getElementById(`${g}-progress-wrap`);
+        const embedWrap = document.getElementById(`${g}-spotify-embed-wrap`);
+        const embedContainer = document.getElementById(`${g}-spotify-embed`);
+        if (statusEl) statusEl.textContent = '點擊歌曲播放 30 秒試聽';
+        if (progressWrap) progressWrap.classList.add('hidden');
+        if (embedWrap) embedWrap.classList.add('hidden');
+        if (embedContainer) embedContainer.innerHTML = '';
+      });
+
+      activeFandomTrackId = null;
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+    function toggleFandomTrack(trackId) {
+      const wasSameTrack = activeFandomTrackId === trackId;
+      stopFandomTrack();
+      if (wasSameTrack) return;
+
+      const track = FANDOM_TRACK_DATA[trackId];
+      if (!track) return;
+
+      const g = track.group;
+      const accent = g === 'ive' ? 'rose' : (g === 'h2h' ? 'sky' : 'pink');
+
+      activeFandomTrackId = trackId;
+      fandomElapsedSec = 0;
+
+      // Update active button UI
+      const btn = document.getElementById(`track-btn-${trackId}`);
+      const icon = document.getElementById(`track-icon-${trackId}`);
+      const timeEl = document.getElementById(`track-time-${trackId}`);
+      const statusEl = document.getElementById(`${g}-player-status`);
+      const progressWrap = document.getElementById(`${g}-progress-wrap`);
+      const progressBar = document.getElementById(`${g}-progress-bar`);
+      const nowLabel = document.getElementById(`${g}-now-playing-label`);
+      const elapsedLabel = document.getElementById(`${g}-elapsed-label`);
+      const embedWrap = document.getElementById(`${g}-spotify-embed-wrap`);
+      const embedContainer = document.getElementById(`${g}-spotify-embed`);
+      const externalLink = document.getElementById(`${g}-spotify-external-link`);
+
+      if (btn) {
+        btn.classList.remove('bg-white/5', 'border-transparent');
+        btn.classList.add(`bg-${accent}-500/25`, `border-${accent}-400/50`, 'shadow-lg', `shadow-${accent}-500/10`);
+      }
+      if (icon) {
+        icon.classList.remove(`bg-${accent}-500/20`, `text-${accent}-300`);
+        icon.classList.add(`bg-${accent}-500`, 'text-white');
+        icon.innerHTML = `<i data-lucide="pause" class="w-3 h-3 fill-current"></i>`;
+      }
+      if (timeEl) {
+        timeEl.textContent = '00:00';
+        timeEl.classList.add(`text-${accent}-300`, 'font-bold');
+      }
+      if (statusEl) statusEl.textContent = 'Spotify 30 秒試聽中';
+      if (progressWrap) progressWrap.classList.remove('hidden');
+      if (nowLabel) nowLabel.textContent = `♪ ${track.title}`;
+      if (elapsedLabel) elapsedLabel.textContent = `00:00 / 00:30`;
+      if (progressBar) progressBar.style.width = '0%';
+
+      if (embedWrap && embedContainer) {
+        embedWrap.classList.remove('hidden');
+        embedContainer.innerHTML = `
+          <iframe src="https://open.spotify.com/embed/track/${track.spotifyId}?utm_source=generator&theme=0"
+                  width="100%" height="80" frameBorder="0" allowfullscreen=""
+                  allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                  loading="lazy"></iframe>
+        `;
+      }
+      if (externalLink) externalLink.href = track.spotifyUrl;
+
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+
+      // 30-second progress bar synced with Spotify embed player
+      fandomProgressTimer = setInterval(() => {
+        fandomElapsedSec++;
+        if (fandomElapsedSec >= track.durationSec) {
+          stopFandomTrack();
+          showToast('30 秒試聽已結束，可點擊下方連結前往 Spotify 聽完整版');
+          return;
+        }
+        const secs = String(fandomElapsedSec).padStart(2, '0');
+        const pct = Math.min(100, (fandomElapsedSec / track.durationSec) * 100);
+        if (elapsedLabel) elapsedLabel.textContent = `00:${secs} / 00:30`;
+        if (timeEl) timeEl.textContent = `00:${secs}`;
+        if (progressBar) progressBar.style.width = `${pct.toFixed(1)}%`;
+      }, 1000);
+    }
+
+    // ==========================================
+    // 4.5 3D ASA PLUSH DOLL (THREE.JS)
+    // ==========================================
+    let asaDollAnimId = null;
+    function initAsaDoll3D() {
+      const container = document.getElementById('asa-doll-3d-container');
+      if (!container || typeof THREE === 'undefined') return;
+
+      if (asaDollAnimId) {
+        cancelAnimationFrame(asaDollAnimId);
+        asaDollAnimId = null;
+      }
+      container.innerHTML = '';
+
+      const width = container.clientWidth || 300;
+      const height = container.clientHeight || 240;
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 100);
+      camera.position.set(0, 0.35, 5.2);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      container.appendChild(renderer.domElement);
+
+      // Soft studio lighting
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.85);
+      scene.add(ambientLight);
+      const dirLight = new THREE.DirectionalLight(0xfff1f2, 0.85);
+      dirLight.position.set(3, 5, 5);
+      scene.add(dirLight);
+      const rimLight = new THREE.DirectionalLight(0xf9a8d4, 0.45);
+      rimLight.position.set(-4, 2, -3);
+      scene.add(rimLight);
+
+      const doll = new THREE.Group();
+
+      // Plush pastel pink materials
+      const bodyMat = new THREE.MeshStandardMaterial({ color: 0xfce7f3, roughness: 0.9, metalness: 0.02 });
+      const earMat = new THREE.MeshStandardMaterial({ color: 0xfbcfe8, roughness: 0.92, metalness: 0.02 });
+      const cheekMat = new THREE.MeshStandardMaterial({ color: 0xf9a8d4, roughness: 0.88, metalness: 0.02 });
+      const blackMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.6, metalness: 0.05 });
+
+      // Main pillow-like head
+      const headGeo = new THREE.SphereGeometry(1.15, 36, 36);
+      const head = new THREE.Mesh(headGeo, bodyMat);
+      head.scale.set(1.38, 0.92, 0.72);
+      head.position.set(0, -0.32, 0);
+      doll.add(head);
+
+      // Left bunny ear (slightly curved inward)
+      const leftEarGeo = new THREE.SphereGeometry(0.36, 24, 24);
+      const leftEar = new THREE.Mesh(leftEarGeo, earMat);
+      leftEar.scale.set(1.0, 2.0, 0.68);
+      leftEar.position.set(-0.58, 0.95, -0.05);
+      leftEar.rotation.z = -0.38;
+      doll.add(leftEar);
+
+      // Right bunny ear (slightly upright)
+      const rightEarGeo = new THREE.SphereGeometry(0.34, 24, 24);
+      const rightEar = new THREE.Mesh(rightEarGeo, earMat);
+      rightEar.scale.set(1.0, 1.95, 0.68);
+      rightEar.position.set(0.56, 0.92, -0.05);
+      rightEar.rotation.z = 0.06;
+      doll.add(rightEar);
+
+      // Left eye: Black X
+      const xBarGeo = new THREE.BoxGeometry(0.46, 0.11, 0.12);
+      const xEye = new THREE.Group();
+      const xBar1 = new THREE.Mesh(xBarGeo, blackMat);
+      xBar1.rotation.z = Math.PI / 4;
+      const xBar2 = new THREE.Mesh(xBarGeo, blackMat);
+      xBar2.rotation.z = -Math.PI / 4;
+      xEye.add(xBar1, xBar2);
+      xEye.position.set(-0.34, -0.22, 0.79);
+      doll.add(xEye);
+
+      // Right eye: Black Heart
+      const heartShape = new THREE.Shape();
+      heartShape.moveTo(0, -0.18);
+      heartShape.bezierCurveTo(0.24, -0.02, 0.28, 0.22, 0.13, 0.24);
+      heartShape.bezierCurveTo(0.05, 0.25, 0, 0.16, 0, 0.12);
+      heartShape.bezierCurveTo(0, 0.16, -0.05, 0.25, -0.13, 0.24);
+      heartShape.bezierCurveTo(-0.28, 0.22, -0.24, -0.02, 0, -0.18);
+      const heartGeo = new THREE.ExtrudeGeometry(heartShape, { depth: 0.08, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 4 });
+      const heartEye = new THREE.Mesh(heartGeo, blackMat);
+      heartEye.position.set(0.36, -0.25, 0.76);
+      heartEye.scale.set(1.05, 1.05, 1);
+      doll.add(heartEye);
+
+      // Rosy cheeks
+      const cheekGeo = new THREE.SphereGeometry(0.25, 24, 24);
+      const leftCheek = new THREE.Mesh(cheekGeo, cheekMat);
+      leftCheek.scale.set(1.0, 0.9, 0.25);
+      leftCheek.position.set(-0.92, -0.52, 0.66);
+      leftCheek.rotation.y = -0.35;
+      doll.add(leftCheek);
+
+      const rightCheek = new THREE.Mesh(cheekGeo, cheekMat);
+      rightCheek.scale.set(1.0, 0.9, 0.25);
+      rightCheek.position.set(0.92, -0.52, 0.66);
+      rightCheek.rotation.y = 0.35;
+      doll.add(rightCheek);
+
+      scene.add(doll);
+
+      // Drag to rotate interaction
+      let isDragging = false;
+      let prevX = 0;
+      let prevY = 0;
+      let targetRotY = 0;
+      let targetRotX = 0.05;
+
+      const onDown = (x, y) => { isDragging = true; prevX = x; prevY = y; };
+      const onMove = (x, y) => {
+        if (!isDragging) return;
+        targetRotY += (x - prevX) * 0.012;
+        targetRotX = Math.max(-0.55, Math.min(0.55, targetRotX + (y - prevY) * 0.01));
+        prevX = x;
+        prevY = y;
+      };
+      const onUp = () => { isDragging = false; };
+
+      container.addEventListener('mousedown', e => onDown(e.clientX, e.clientY));
+      window.addEventListener('mousemove', e => onMove(e.clientX, e.clientY));
+      window.addEventListener('mouseup', onUp);
+
+      container.addEventListener('touchstart', e => { if (e.touches[0]) onDown(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+      container.addEventListener('touchmove', e => { if (e.touches[0]) onMove(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+      container.addEventListener('touchend', onUp);
+
+      const clock = new THREE.Clock();
+      function animate() {
+        asaDollAnimId = requestAnimationFrame(animate);
+        const t = clock.getElapsedTime();
+        if (!isDragging) {
+          targetRotY += 0.005;
+        }
+        doll.rotation.y += (targetRotY - doll.rotation.y) * 0.08;
+        doll.rotation.x += (targetRotX - doll.rotation.x) * 0.08;
+        doll.position.y = Math.sin(t * 2) * 0.08;
+        renderer.render(scene, camera);
+      }
+      animate();
+    }
+
+    // ==========================================
+    // 4.6 3D JIWOO PLUSH DOLL (THREE.JS r128)
+    // ==========================================
+    let jiwooDollAnimId = null;
+    function initJiwooDoll3D() {
+      const container = document.getElementById('jiwoo-doll-3d-container');
+      if (!container || typeof THREE === 'undefined') return;
+
+      if (jiwooDollAnimId) {
+        cancelAnimationFrame(jiwooDollAnimId);
+        jiwooDollAnimId = null;
+      }
+      container.innerHTML = '';
+
+      const width = container.clientWidth || 300;
+      const height = container.clientHeight || 240;
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 100);
+      camera.position.set(0, 0.25, 5.4);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      container.appendChild(renderer.domElement);
+
+      // Soft studio lighting
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.88);
+      scene.add(ambientLight);
+      const dirLight = new THREE.DirectionalLight(0xf0f9ff, 0.8);
+      dirLight.position.set(3, 5, 5);
+      scene.add(dirLight);
+      const rimLight = new THREE.DirectionalLight(0x7dd3fc, 0.45);
+      rimLight.position.set(-4, 2, -3);
+      scene.add(rimLight);
+
+      const doll = new THREE.Group();
+
+      // Materials matching the photo
+      const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.92, metalness: 0.02 });
+      const blueMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.9, metalness: 0.02 });
+      const whiskerMat = new THREE.MeshStandardMaterial({ color: 0x93c5fd, roughness: 0.75 });
+      const brownMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.65 });
+      const noseMat = new THREE.MeshStandardMaterial({ color: 0x93c5fd, roughness: 0.6 });
+      const lemonMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.85 });
+      const silverMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.8, roughness: 0.25 });
+
+      // Round fluffy white body
+      const bodyGeo = new THREE.SphereGeometry(1.18, 36, 36);
+      const body = new THREE.Mesh(bodyGeo, whiteMat);
+      body.scale.set(1.12, 1.0, 0.92);
+      body.position.set(0, -0.22, 0);
+      doll.add(body);
+
+      // Baby blue round ears
+      const earGeo = new THREE.SphereGeometry(0.32, 24, 24);
+      const leftEar = new THREE.Mesh(earGeo, blueMat);
+      leftEar.scale.set(1.05, 0.95, 0.65);
+      leftEar.position.set(-0.78, 0.68, -0.05);
+      leftEar.rotation.z = 0.4;
+      doll.add(leftEar);
+
+      const rightEar = new THREE.Mesh(earGeo, blueMat);
+      rightEar.scale.set(1.05, 0.95, 0.65);
+      rightEar.position.set(0.78, 0.68, -0.05);
+      rightEar.rotation.z = -0.4;
+      doll.add(rightEar);
+
+      // Soft blue & white tail on the back-right
+      const tailGeo = new THREE.SphereGeometry(0.45, 24, 24);
+      const tail = new THREE.Mesh(tailGeo, blueMat);
+      tail.scale.set(1.1, 0.88, 0.9);
+      tail.position.set(0.96, -0.78, -0.42);
+      doll.add(tail);
+
+      // Little white arms hugging the lemon
+      const armGeo = new THREE.SphereGeometry(0.24, 20, 20);
+      const leftArm = new THREE.Mesh(armGeo, whiteMat);
+      leftArm.scale.set(0.85, 1.25, 0.75);
+      leftArm.position.set(-0.48, -0.68, 0.9);
+      leftArm.rotation.z = -0.25;
+      doll.add(leftArm);
+
+      const rightArm = new THREE.Mesh(armGeo, whiteMat);
+      rightArm.scale.set(0.85, 1.25, 0.75);
+      rightArm.position.set(0.48, -0.68, 0.9);
+      rightArm.rotation.z = 0.25;
+      doll.add(rightArm);
+
+      // Little yellow lemon being hugged
+      const lemonGeo = new THREE.SphereGeometry(0.42, 24, 24);
+      const lemon = new THREE.Mesh(lemonGeo, lemonMat);
+      lemon.scale.set(1.22, 0.85, 0.78);
+      lemon.position.set(-0.02, -0.82, 0.95);
+      lemon.rotation.z = 0.45;
+      doll.add(lemon);
+
+      // Brown eyes (cute sleepy/determined expression)
+      const eyeGeo = new THREE.SphereGeometry(0.11, 16, 16);
+      const leftEye = new THREE.Mesh(eyeGeo, brownMat);
+      leftEye.position.set(-0.42, 0.05, 1.02);
+      const rightEye = new THREE.Mesh(eyeGeo, brownMat);
+      rightEye.position.set(0.42, 0.05, 1.02);
+      doll.add(leftEye, rightEye);
+
+      // Cute tiny mole under right eye (viewer's right)
+      const moleGeo = new THREE.SphereGeometry(0.032, 12, 12);
+      const mole = new THREE.Mesh(moleGeo, brownMat);
+      mole.position.set(0.46, -0.18, 1.05);
+      doll.add(mole);
+
+      // Tiny pale blue nose
+      const noseGeo = new THREE.SphereGeometry(0.065, 16, 16);
+      const nose = new THREE.Mesh(noseGeo, noseMat);
+      nose.scale.set(1.2, 0.85, 0.8);
+      nose.position.set(0, -0.08, 1.08);
+      doll.add(nose);
+
+      // Small inverted-V brown mouth
+      const mouthBarGeo = new THREE.BoxGeometry(0.14, 0.038, 0.04);
+      const mLeft = new THREE.Mesh(mouthBarGeo, brownMat);
+      mLeft.position.set(-0.05, -0.24, 1.08);
+      mLeft.rotation.z = 0.45;
+      const mRight = new THREE.Mesh(mouthBarGeo, brownMat);
+      mRight.position.set(0.05, -0.24, 1.08);
+      mRight.rotation.z = -0.45;
+      doll.add(mLeft, mRight);
+
+      // Baby blue whiskers (2 per side)
+      const whiskerGeo = new THREE.CylinderGeometry(0.02, 0.02, 0.52, 8);
+      const lw1 = new THREE.Mesh(whiskerGeo, whiskerMat);
+      lw1.position.set(-1.34, 0.06, 0.25);
+      lw1.rotation.z = 1.38;
+      const lw2 = new THREE.Mesh(whiskerGeo, whiskerMat);
+      lw2.position.set(-1.32, -0.2, 0.25);
+      lw2.rotation.z = 1.78;
+      const rw1 = new THREE.Mesh(whiskerGeo, whiskerMat);
+      rw1.position.set(1.34, 0.06, 0.25);
+      rw1.rotation.z = -1.38;
+      const rw2 = new THREE.Mesh(whiskerGeo, whiskerMat);
+      rw2.position.set(1.32, -0.2, 0.25);
+      rw2.rotation.z = -1.78;
+      doll.add(lw1, lw2, rw1, rw2);
+
+      // Keychain ring & white strap on top
+      const ringGeo = new THREE.TorusGeometry(0.14, 0.025, 10, 24);
+      const ring = new THREE.Mesh(ringGeo, silverMat);
+      ring.position.set(0, 1.08, 0);
+      doll.add(ring);
+
+      const strapGeo = new THREE.CylinderGeometry(0.032, 0.032, 0.85, 10);
+      const strap = new THREE.Mesh(strapGeo, whiteMat);
+      strap.position.set(0, 1.58, 0);
+      doll.add(strap);
+
+      scene.add(doll);
+
+      // Drag to rotate interaction
+      let isDragging = false;
+      let prevX = 0;
+      let prevY = 0;
+      let targetRotY = -0.15;
+      let targetRotX = 0.05;
+
+      const onDown = (x, y) => { isDragging = true; prevX = x; prevY = y; };
+      const onMove = (x, y) => {
+        if (!isDragging) return;
+        targetRotY += (x - prevX) * 0.012;
+        targetRotX = Math.max(-0.55, Math.min(0.55, targetRotX + (y - prevY) * 0.01));
+        prevX = x;
+        prevY = y;
+      };
+      const onUp = () => { isDragging = false; };
+
+      container.addEventListener('mousedown', e => onDown(e.clientX, e.clientY));
+      window.addEventListener('mousemove', e => onMove(e.clientX, e.clientY));
+      window.addEventListener('mouseup', onUp);
+
+      container.addEventListener('touchstart', e => { if (e.touches[0]) onDown(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+      container.addEventListener('touchmove', e => { if (e.touches[0]) onMove(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+      container.addEventListener('touchend', onUp);
+
+      const clock = new THREE.Clock();
+      function animate() {
+        jiwooDollAnimId = requestAnimationFrame(animate);
+        const t = clock.getElapsedTime();
+        if (!isDragging) {
+          targetRotY += 0.005;
+        }
+        doll.rotation.y += (targetRotY - doll.rotation.y) * 0.08;
+        doll.rotation.x += (targetRotX - doll.rotation.x) * 0.08;
+        doll.position.y = Math.sin(t * 2.1 + 1) * 0.08;
+        renderer.render(scene, camera);
+      }
+      animate();
+    }
+
+    // ==========================================
+    // 4.7 3D REI PLUSH DOLL (THREE.JS r128)
+    // ==========================================
+    let reiDollAnimId = null;
+    function initReiDoll3D() {
+      const container = document.getElementById('rei-doll-3d-container');
+      if (!container || typeof THREE === 'undefined') return;
+
+      if (reiDollAnimId) {
+        cancelAnimationFrame(reiDollAnimId);
+        reiDollAnimId = null;
+      }
+      container.innerHTML = '';
+
+      const width = container.clientWidth || 300;
+      const height = container.clientHeight || 240;
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 100);
+      camera.position.set(0, 0.2, 5.2);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      container.appendChild(renderer.domElement);
+
+      // Soft studio lighting
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.88);
+      scene.add(ambientLight);
+      const dirLight = new THREE.DirectionalLight(0xfef9c3, 0.78);
+      dirLight.position.set(3, 5, 5);
+      scene.add(dirLight);
+      const rimLight = new THREE.DirectionalLight(0xc084fc, 0.45);
+      rimLight.position.set(-4, 2, -3);
+      scene.add(rimLight);
+
+      const doll = new THREE.Group();
+
+      // Materials matching the yellow duck plush with purple bow
+      const yellowMat = new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.9, metalness: 0.02 });
+      const earMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.92, metalness: 0.02 });
+      const purpleMat = new THREE.MeshStandardMaterial({ color: 0x7e22ce, roughness: 0.82, metalness: 0.05 });
+      const blackMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.4, metalness: 0.1 });
+      const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25 });
+      const beakMat = new THREE.MeshStandardMaterial({ color: 0xfdba74, roughness: 0.75 });
+      const innerBeakMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.75 });
+      const bangsMat = new THREE.MeshStandardMaterial({ color: 0xca8a04, roughness: 0.85 });
+
+      // Main cushion-like yellow head
+      const headGeo = new THREE.SphereGeometry(1.18, 36, 36);
+      const head = new THREE.Mesh(headGeo, yellowMat);
+      head.scale.set(1.22, 1.0, 0.78);
+      head.position.set(0, -0.15, 0);
+      doll.add(head);
+
+      // Left & right floppy ears
+      const earGeo = new THREE.SphereGeometry(0.42, 24, 24);
+      const leftEar = new THREE.Mesh(earGeo, earMat);
+      leftEar.scale.set(1.05, 0.95, 0.55);
+      leftEar.position.set(-1.12, 0.65, -0.08);
+      leftEar.rotation.z = 0.5;
+      doll.add(leftEar);
+
+      const rightEar = new THREE.Mesh(earGeo, earMat);
+      rightEar.scale.set(1.05, 0.95, 0.55);
+      rightEar.position.set(1.12, 0.65, -0.08);
+      rightEar.rotation.z = -0.5;
+      doll.add(rightEar);
+
+      // Purple bow hairclip on right ear (viewer's right)
+      const bow = new THREE.Group();
+      const bowLobeGeo = new THREE.SphereGeometry(0.22, 20, 20);
+      const bowLeft = new THREE.Mesh(bowLobeGeo, purpleMat);
+      bowLeft.scale.set(1.15, 0.9, 0.65);
+      bowLeft.position.set(-0.18, 0.04, 0);
+      bowLeft.rotation.z = 0.35;
+      const bowRight = new THREE.Mesh(bowLobeGeo, purpleMat);
+      bowRight.scale.set(1.15, 0.9, 0.65);
+      bowRight.position.set(0.18, -0.04, 0);
+      bowRight.rotation.z = 0.35;
+      const bowCenter = new THREE.Mesh(new THREE.SphereGeometry(0.1, 14, 14), purpleMat);
+      bow.add(bowLeft, bowRight, bowCenter);
+      bow.position.set(0.88, 0.78, 0.32);
+      bow.rotation.z = -0.45;
+      doll.add(bow);
+
+      // Embroidered bangs lines on forehead
+      const bangGeo = new THREE.CylinderGeometry(0.025, 0.025, 0.42, 8);
+      const b1 = new THREE.Mesh(bangGeo, bangsMat);
+      b1.position.set(-0.32, 0.46, 0.76);
+      b1.rotation.z = 0.25;
+      const b2 = new THREE.Mesh(bangGeo, bangsMat);
+      b2.position.set(-0.08, 0.44, 0.8);
+      b2.rotation.z = -0.3;
+      const b3 = new THREE.Mesh(bangGeo, bangsMat);
+      b3.position.set(0.25, 0.45, 0.78);
+      b3.rotation.z = -0.48;
+      doll.add(b1, b2, b3);
+
+      // Sparkly big black eyes with white highlights
+      const eyeGeo = new THREE.SphereGeometry(0.24, 24, 24);
+      const glintGeo = new THREE.SphereGeometry(0.065, 12, 12);
+
+      const leftEye = new THREE.Mesh(eyeGeo, blackMat);
+      leftEye.scale.set(1.05, 0.95, 0.45);
+      leftEye.position.set(-0.56, -0.06, 0.84);
+      const lGlint = new THREE.Mesh(glintGeo, whiteMat);
+      lGlint.position.set(-0.62, 0.03, 0.95);
+      doll.add(leftEye, lGlint);
+
+      const rightEye = new THREE.Mesh(eyeGeo, blackMat);
+      rightEye.scale.set(1.05, 0.95, 0.45);
+      rightEye.position.set(0.56, -0.06, 0.84);
+      const rGlint = new THREE.Mesh(glintGeo, whiteMat);
+      rGlint.position.set(0.5, 0.03, 0.95);
+      doll.add(rightEye, rGlint);
+
+      // Cute duck beak (upper & lower lips)
+      const beakGeo = new THREE.SphereGeometry(0.24, 24, 24);
+      const upperBeak = new THREE.Mesh(beakGeo, beakMat);
+      upperBeak.scale.set(1.35, 0.48, 0.52);
+      upperBeak.position.set(0, -0.3, 0.92);
+      const lowerBeak = new THREE.Mesh(beakGeo, beakMat);
+      lowerBeak.scale.set(1.15, 0.42, 0.48);
+      lowerBeak.position.set(0, -0.46, 0.9);
+      const innerMouth = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 16), innerBeakMat);
+      innerMouth.scale.set(1.2, 0.35, 0.3);
+      innerMouth.position.set(0, -0.39, 0.98);
+      doll.add(upperBeak, lowerBeak, innerMouth);
+
+      // Signature tiny beauty mark on cheek (viewer's left)
+      const mole = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 12), blackMat);
+      mole.position.set(-0.58, -0.46, 0.85);
+      doll.add(mole);
+
+      scene.add(doll);
+
+      // Drag to rotate interaction
+      let isDragging = false;
+      let prevX = 0;
+      let prevY = 0;
+      let targetRotY = 0.12;
+      let targetRotX = 0.04;
+
+      const onDown = (x, y) => { isDragging = true; prevX = x; prevY = y; };
+      const onMove = (x, y) => {
+        if (!isDragging) return;
+        targetRotY += (x - prevX) * 0.012;
+        targetRotX = Math.max(-0.55, Math.min(0.55, targetRotX + (y - prevY) * 0.01));
+        prevX = x;
+        prevY = y;
+      };
+      const onUp = () => { isDragging = false; };
+
+      container.addEventListener('mousedown', e => onDown(e.clientX, e.clientY));
+      window.addEventListener('mousemove', e => onMove(e.clientX, e.clientY));
+      window.addEventListener('mouseup', onUp);
+
+      container.addEventListener('touchstart', e => { if (e.touches[0]) onDown(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+      container.addEventListener('touchmove', e => { if (e.touches[0]) onMove(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+      container.addEventListener('touchend', onUp);
+
+      const clock = new THREE.Clock();
+      function animate() {
+        reiDollAnimId = requestAnimationFrame(animate);
+        const t = clock.getElapsedTime();
+        if (!isDragging) {
+          targetRotY += 0.005;
+        }
+        doll.rotation.y += (targetRotY - doll.rotation.y) * 0.08;
+        doll.rotation.x += (targetRotX - doll.rotation.x) * 0.08;
+        doll.position.y = Math.sin(t * 2.2 + 2) * 0.08;
+        renderer.render(scene, camera);
+      }
+      animate();
+    }
+
+    // ==========================================
+    // TRACK 05: 聯絡方式 (CONTACT & SOCIAL)
+    // ==========================================
+    function getContactContent(track) {
+      return `
+        <div class="max-w-2xl mx-auto pt-3">
+          <!-- Social Portals & Collab Info -->
+          <div class="zine-card zine-tilt-left bg-white/[0.03] border border-white/15 hover:border-emerald-400/50 rounded-3xl p-6 sm:p-8 space-y-5">
+            <div class="zine-tape" style="left: 52%; transform: translateX(-50%) rotate(2deg);"></div>
+            <div class="flex items-center gap-2 text-emerald-400 font-mono text-xs uppercase tracking-wider">
+              <i data-lucide="share-2" class="w-4 h-4"></i>
+              <span>01 / SOCIAL LINKS</span>
+            </div>
+            <div class="space-y-3">
+              <a href="https://www.instagram.com/l7yyy_?fqnt=MXVwODBhYWlpNnpzeA%3D%3D&utm_source=qr" target="_blank" rel="noopener noreferrer"
+                 class="w-full flex items-center justify-between p-4 rounded-2xl bg-white/5 hover:bg-emerald-500/15 border border-white/10 hover:border-emerald-400/40 transition group -rotate-[0.6deg] hover:rotate-0">
+                <div class="flex items-center gap-3">
+                  <i data-lucide="instagram" class="w-4 h-4 text-emerald-300"></i>
+                  <span class="text-sm font-medium text-white">Instagram</span>
+                </div>
+                <span class="font-mono text-xs text-slate-400 group-hover:text-emerald-300">@l7yyy_ ↗</span>
+              </a>
+              <button onclick="copyContact('y7linyou@gamil.com', '已複製電子信箱')"
+                      class="w-full flex items-center justify-between p-4 rounded-2xl bg-white/5 hover:bg-emerald-500/15 border border-white/10 hover:border-emerald-400/40 transition group rotate-[0.7deg] hover:rotate-0">
+                <div class="flex items-center gap-3">
+                  <i data-lucide="mail" class="w-4 h-4 text-emerald-300"></i>
+                  <span class="text-sm font-medium text-white">Email 合作信箱</span>
+                </div>
+                <span class="font-mono text-xs text-slate-400 group-hover:text-emerald-300">y7linyou@gamil.com</span>
+              </button>
+              <button onclick="copyContact('0979191508', '已複製聯絡電話')"
+                      class="w-full flex items-center justify-between p-4 rounded-2xl bg-white/5 hover:bg-emerald-500/15 border border-white/10 hover:border-emerald-400/40 transition group -rotate-[0.5deg] hover:rotate-0">
+                <div class="flex items-center gap-3">
+                  <i data-lucide="phone" class="w-4 h-4 text-emerald-300"></i>
+                  <span class="text-sm font-medium text-white">聯絡電話</span>
+                </div>
+                <span class="font-mono text-xs text-slate-400 group-hover:text-emerald-300">0979191508</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function copyContact(text, msg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(msg)).catch(() => showToast(msg));
+      } else {
+        showToast(msg);
+      }
+    }
+
+    // ==========================================
+    // 5. TOAST NOTIFICATION & INITIALIZATION
+    // ==========================================
+    let toastTimer = null;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      const toastMsg = document.getElementById('toast-msg');
+      toastMsg.textContent = msg;
+      toast.classList.remove('translate-y-20', 'opacity-0', 'pointer-events-none');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('translate-y-20', 'opacity-0', 'pointer-events-none');
+      }, 2600);
+    }
+
+    // Initialize Application
+    navigateTo('home', true);
+  </script>
+</body>
+</html>
